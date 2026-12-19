@@ -83,6 +83,20 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}
 .spl.blank{border:2px dashed var(--gold)}
 .spl .prep{color:var(--ink);gap:4px;font-size:13px}.spl .prep input{width:18px;height:18px}
 .spl .b{display:flex;gap:6px;flex-wrap:wrap}
+.spick{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font-weight:600;color:var(--ink);width:100%}
+.spick.empty{color:var(--gold);font-weight:600}
+.spick::after{content:'▾';opacity:.7}
+#spop{position:fixed;z-index:60;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:grid;grid-template-rows:auto auto 1fr;gap:6px;padding:8px;width:min(360px,94vw);max-height:min(420px,70vh)}
+#spop input{width:100%}
+#spop .lst{overflow:auto;display:block;min-height:0}
+#spop .lst h4{margin:6px 4px 2px;font-size:12px;color:var(--gold);text-transform:uppercase;letter-spacing:.04em}
+#spop .lst button{width:100%;text-align:left;min-height:34px;height:auto;margin:1px 0;border:none;background:none;display:block;padding:6px 8px;font-weight:600;line-height:1.25}
+#spop .lst button small{display:block;margin-top:2px}
+@media(hover:hover){#spop .lst button:hover{background:color-mix(in srgb,var(--gold) 18%,transparent)}}
+#spop .lst button.hl{background:color-mix(in srgb,var(--gold) 18%,transparent)}
+#spop .lst button small{font-weight:400;opacity:.75}
+#spop .lst button[disabled]{opacity:.45;cursor:default}
+#spop .inf{font-size:12px;opacity:.8;margin:0 2px}
 .lvh{font:700 14px/1.2 Cinzel,serif;color:var(--redt);margin:6px 0 0}
 .slot{display:grid;grid-template-columns:52px minmax(0,1fr) 44px;gap:8px;align-items:center}
 .pips{display:flex;gap:6px;flex-wrap:wrap}
@@ -670,12 +684,44 @@ function syncSpells(c){
   return ch?arr:null;
 }
 const findSpell=n=>{const v=String(n||'').trim().toLowerCase();return v?SPELL_DB.find(x=>x.n.toLowerCase()===v):null};
-let dlKey='';
-function renderSpellDL(c){
-  const k=classKey(c.cls),L=CLS_LETTER[k],mx=Math.max(1,maxSpellLvl(c)),key=k+'|'+mx;if(key===dlKey)return;dlKey=key;
-  const ok=x=>!L||x.c.includes(L),opt=x=>`<option value="${esc(x.n)}">${x.l?'Niv. '+x.l:'Tour de magie'}${x.d?' · '+esc(x.d):''}</option>`;
-  $('#spellDL').innerHTML=`<datalist id="dl-s0">${SPELL_DB.filter(x=>x.l===0&&ok(x)).map(opt).join('')}</datalist><datalist id="dl-s1">${SPELL_DB.filter(x=>x.l>0&&x.l<=mx&&ok(x)).sort((a,b)=>a.l-b.l||a.n.localeCompare(b.n)).map(opt).join('')}</datalist>`;
+const SPELL_ALT={guerrier:'M',roublard:'M'};
+function classSpells(c,cantrip){
+  const k=classKey(c.cls),L=CLS_LETTER[k]||SPELL_ALT[k];if(!L)return null;
+  const mx=Math.max(1,maxSpellLvl(c));
+  return SPELL_DB.filter(x=>x.c.includes(L)&&(cantrip?x.l===0:x.l>0&&x.l<=mx)).sort((a,b)=>a.l-b.l||a.n.localeCompare(b.n));
 }
+let spopI=-1,spopPos=null;
+function closeSpop(){const p=$('#spop');if(p)p.remove();spopI=-1;spopPos=null}
+function openSpop(btn,i){
+  closeSpop();const c=local(),x=c.spells?.[i];if(!x)return;
+  const cant=num(x.l)===0,list=classSpells(c,cant);spopI=i;
+  const p=document.createElement('div');p.id='spop';p.setAttribute('role','dialog');
+  const nm=c.cls||'ta classe';
+  p.innerHTML=`<input type="search" placeholder="🔍 Tape pour chercher…" aria-label="Chercher un sort" autocomplete="off"><p class="inf">${list?`${cant?'Tours de magie':'Sorts jusqu’au niveau '+Math.max(1,maxSpellLvl(c))} de ${esc(nm)}`:'Ta classe ne lance pas de sorts.'}</p><div class="lst" role="listbox"></div>`;
+  document.body.appendChild(p);
+  const have=new Set((c.spells||[]).map((y,j)=>j!==i&&String(y.n||'').toLowerCase()).filter(Boolean));
+  const inp=p.querySelector('input'),box=p.querySelector('.lst');
+  const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const draw=()=>{const q=norm(inp.value.trim());let h='',cur=-1;
+    for(const y of list||[]){if(q&&!norm(y.n).includes(q))continue;
+      if(y.l!==cur){cur=y.l;h+=`<h4>${y.l?'Niveau '+y.l:'Tours de magie'}</h4>`}
+      const dup=have.has(y.n.toLowerCase());
+      h+=`<button type="button" data-n="${esc(y.n)}"${dup?' disabled':''} role="option">${esc(y.n)}${dup?' (déjà dans ton livre)':''}<small>${[y.d,y.t].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</small></button>`}
+    box.innerHTML=h||'<p class="inf">Aucun sort trouvé.</p>';const f=box.querySelector('button:not([disabled])');if(f)f.classList.add('hl')};
+  draw();
+  spopPos=()=>{if(!btn.isConnected)return closeSpop();const r=btn.getBoundingClientRect(),W=p.offsetWidth,H=p.offsetHeight;
+    let left=Math.min(Math.max(8,r.left),innerWidth-W-8),top=r.bottom+4;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-4);
+    p.style.left=left+'px';p.style.top=top+'px'};
+  spopPos();
+  inp.oninput=draw;
+  inp.onkeydown=e=>{if(e.key==='Escape'){closeSpop();btn.focus()}
+    else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const bs=[...box.querySelectorAll('button:not([disabled])')];if(!bs.length)return;let k=bs.findIndex(b=>b.classList.contains('hl'));bs.forEach(b=>b.classList.remove('hl'));k=(k+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;bs[k].classList.add('hl');bs[k].scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'){e.preventDefault();const h=box.querySelector('button.hl');if(h)h.click()}};
+  box.onclick=e=>{const b=e.target.closest('button[data-n]');if(!b||b.disabled)return;const n=b.dataset.n;closeSpop();pickSpell(i,n)};
+  setTimeout(()=>inp.focus({preventScroll:true}),0);
+}
+document.addEventListener('pointerdown',e=>{const p=$('#spop');if(p&&!p.contains(e.target)&&!e.target.closest('[data-spick]'))closeSpop()},true);
+addEventListener('resize',()=>spopPos&&spopPos());addEventListener('scroll',()=>spopPos&&spopPos(),true);
 const PB={8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9};
 const COLORS=['#8c1a2b','#2e6fd1','#2f9e57','#7b3fc4','#d9822b','#1d8a8a','#b8327a','#555'];
 
@@ -869,8 +915,8 @@ const LISTS={
     <input data-l="inv" data-k="q" data-i="${i}" type="number" min="0" value="${num(o.q,1)}" aria-label="Quantité" title="Quantité">
     <input data-l="inv" data-k="w" data-i="${i}" type="number" min="0" step="0.1" value="${Number(o.w)||0}" aria-label="Poids unitaire en kg" title="Poids unitaire (kg)">
     <button type="button" data-del="inv" data-i="${i}" aria-label="Supprimer">×</button></div>`},
-  spells:{blank:{n:'Nouveau sort',l:1,p:true,d:'',t:''},empty:'Aucun sort. Ajoute ceux de ton personnage.',row:(x,i)=>`<div class="spl${x.auto&&!String(x.n||'').trim()?' blank':''}">
-    <input class="sn" data-l="spells" data-k="n" data-i="${i}" value="${esc(x.n)}" list="${num(x.l)?'dl-s1':'dl-s0'}" placeholder="${num(x.l)?'🔍 Sort de niveau '+num(x.l)+' à choisir':'🔍 Tour de magie à choisir'}" aria-label="Nom du sort" autocomplete="off" style="font-weight:600">
+  spells:{blank:{n:'',l:1,p:true,d:'',t:''},empty:'Aucun sort. Ajoute ceux de ton personnage.',row:(x,i)=>`<div class="spl${x.auto&&!String(x.n||'').trim()?' blank':''}">
+    <button type="button" class="sn spick${String(x.n||'').trim()&&x.n!=='Nouveau sort'?'':' empty'}" data-spick="${i}" aria-haspopup="listbox" aria-label="Choisir le sort">${String(x.n||'').trim()&&x.n!=='Nouveau sort'?esc(x.n):num(x.l)?'🔍 Choisir un sort de niveau '+num(x.l):'🔍 Choisir un tour de magie'}</button>
     <select data-l="spells" data-k="l" data-i="${i}" aria-label="Niveau du sort">${LV.map(l=>`<option value="${l}"${num(x.l)===l?' selected':''}>${l?'Niveau '+l:'Tour de magie'}</option>`).join('')}</select>
     <label class="row prep"><input type="checkbox" data-l="spells" data-k="p" data-i="${i}"${x.p?' checked':''}> Préparé</label>
     <input class="sn" data-l="spells" data-k="d" data-i="${i}" value="${esc(x.d)}" placeholder="Dés de dégâts ou de soins (ex. 3d6)" aria-label="Formule de dés">
@@ -953,7 +999,7 @@ function buildSheet(){
       <div class="sgrid" style="margin-top:6px">${LV.slice(1).map(l=>`<div><label for="sm-${l}">Niveau ${l}</label><input id="sm-${l}" data-sm="${l}" type="number" min="0" max="9"></div>`).join('')}</div></details>
     <div class="row" style="justify-content:space-between"><h2>Sorts</h2><span class="mut" id="splCount"></span></div>
     <p class="mut" style="margin:0" id="splHelp"></p>
-    <div id="spellDL"></div>
+
     <div id="L-spells" style="display:grid;gap:6px"></div>
     <button type="button" data-add="spells">+ Ajouter un sort en plus (don, objet, race…)</button>
   </section>`;
@@ -967,7 +1013,6 @@ function buildSheet(){
       if(t.dataset.f==='con'&&t.value!==''){const d=(mod(v)-mod(c.con))*num(c.level,1);if(d){queue({hpMax:Math.max(1,num(c.hpMax)+d),hp:Math.max(0,num(c.hp)+d)});setTimeout(fillSheet)}}queue({[t.dataset.f]:v});refreshDerived()}
     else if(t.dataset.s){queue({saves:{...(pend.saves||{}),[t.dataset.s]:t.checked}});refreshDerived()}
     else if(t.dataset.k&&!t.dataset.l){queue({skills:{...(pend.skills||{}),[t.dataset.k]:t.checked}});refreshDerived()}
-    else if(t.dataset.l==='spells'&&t.dataset.k==='n'&&(!e.inputType||e.inputType==='insertReplacementText')&&findSpell(t.value)){pickSpell(+t.dataset.i,t.value);return}
     else if(t.dataset.l){const arr=structuredClone(c[t.dataset.l]||[]),i=+t.dataset.i;if(!arr[i])return;
       arr[i][t.dataset.k]=t.type==='checkbox'?t.checked:t.type==='number'?(t.step?Number(t.value)||0:num(t.value)):t.dataset.k==='l'?num(t.value):t.value;
       queue({[t.dataset.l]:arr});refreshDerived();
@@ -975,11 +1020,11 @@ function buildSheet(){
     else if(t.dataset.m){queue({money:{...(c.money||{}),[t.dataset.m]:Math.max(0,num(t.value))}})}
     else if(t.dataset.sm){const sl=structuredClone(c.slots||{}),l=t.dataset.sm;sl[l]={m:Math.max(0,Math.min(9,num(t.value))),u:num(sl[l]?.u)};queue({slots:sl});renderSlots({slots:sl})}
   };
-  L.onchange=e=>{const t=e.target;if(t.dataset.l==='spells'&&t.dataset.k==='n'&&findSpell(t.value)){const x=local().spells?.[+t.dataset.i];if(x&&(x.n!==findSpell(t.value).n||!x.d&&findSpell(t.value).d))pickSpell(+t.dataset.i,t.value)}};
   L.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     const c=local(),pb=prof(c.level),ds=b.dataset;
-    if(ds.st){sheetTab=ds.st;showTab()}
+    if(ds.spick!=null){if(spopI===+ds.spick)return closeSpop();openSpop(b,+ds.spick)}
+    else if(ds.st){sheetTab=ds.st;closeSpop();showTab()}
     else if(ds.ck){d20(`${c.name} · ${ABN[ds.ck]}`,mod(c[ds.ck]))}
     else if(ds.sv){d20(`${c.name} · sauvegarde ${ABN[ds.sv]}`,mod(c[ds.sv])+(c.saves?.[ds.sv]?pb:0))}
     else if(ds.sk){const s=SK.find(x=>x[0]==ds.sk);d20(`${c.name} · ${s[1]}`,mod(c[s[2]])+(c.skills?.[s[0]]?pb:0))}
@@ -1009,7 +1054,7 @@ function buildSheet(){
     else if(ds.hit!=null){const a=c.attacks?.[+ds.hit];if(a)d20(`${c.name} · attaque : ${a.n}`,num(String(a.b).replace(/\s/g,'')))}
     else if(ds.dmg!=null){const a=c.attacks?.[+ds.dmg];if(a)roll(`${c.name} · dégâts : ${a.n}`,a.d)}
     else if(ds.pip){const sl=structuredClone(c.slots||{}),l=ds.pip,m=num(sl[l]?.m);let u=num(sl[l]?.u);u=ds.on==='1'?Math.min(m,u+1):Math.max(0,u-1);sl[l]={m,u};queue({slots:sl});renderSlots({slots:sl})}
-    else if(ds.cast!=null){const x=c.spells?.[+ds.cast];if(!x)return;const l=num(x.l);
+    else if(ds.cast!=null){const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l);
       if(!l){sysLog(`${c.name} lance ${x.n} (tour de magie).`);return}
       const sl=structuredClone(c.slots||{});let use=0;
       for(let k=l;k<=9;k++)if(num(sl[k]?.m)-num(sl[k]?.u)>0){use=k;break}
@@ -1059,7 +1104,6 @@ function hpBar(el,hp,max){const p=Math.max(0,Math.min(100,num(hp)/Math.max(1,num
 function fillSheet(){
   let c=local();const act=document.activeElement,L=$('#left');
   if(!pend.spells&&!$('#L-spells')?.contains(act)){const ns=syncSpells(c);if(ns){queue({spells:ns});c=local()}}
-  renderSpellDL(c);
   for(const el of L.querySelectorAll('[data-f]'))if(el!==act&&!(el.dataset.f in pend)){const v=c[el.dataset.f]??(el.dataset.f==='spAb'?'int':'');if(el.value!=String(v))el.value=v}
   if(act!==$('#f-race')){setSel($('#f-race'),c.race||'');}
   if(act!==$('#f-sub'))fillSubs(c.race,c.subrace);
