@@ -971,7 +971,10 @@ function buildSheet(){
     <div><label for="f-sub" id="subLbl">Sous-race</label><select id="f-sub" disabled><option value="">Aucune</option></select></div>
     <div><label for="f-cls">Classe</label><select id="f-cls" disabled title="Pour changer, utilise « Refaire la création »"><option value="">Choisir…</option>${CLS_NAMES.map(n=>`<option value="${n}">${n}</option>`).join('')}</select></div>
     <div><label for="f-level">Niveau</label><input id="f-level" data-f="level" type="number" readonly title="Le niveau monte avec l’XP ou le bouton Niveau suivant"></div>
+    <div><label for="f-subcls" id="subclsLbl">Sous-classe</label><select id="f-subcls" data-f="subcls"></select></div>
+    <div><label for="f-bg">Historique</label><input id="f-bg" data-f="bg" readonly title="Choisi à la création du personnage"></div>
   </div>
+  <p class="mut" id="subclsTxt" style="margin:0"></p>
   <p class="mut" id="raceTxt" style="margin:0"></p>
   <div class="lvl">
     <div class="row" style="justify-content:space-between"><b id="lvlTxt">Niveau 1</b><span class="mut" id="xpTxt"></span></div>
@@ -1131,11 +1134,13 @@ function hpBar(el,hp,max){const p=Math.max(0,Math.min(100,num(hp)/Math.max(1,num
 function fillSheet(){
   let c=local();const act=document.activeElement,L=$('#left');
   if(!pend.spells&&!$('#L-spells')?.contains(act)){const ns=syncSpells(c);if(ns){queue({spells:ns});c=local()}}
+  fillSubcls(c);
   for(const el of L.querySelectorAll('[data-f]'))if(el!==act&&!(el.dataset.f in pend)){const v=c[el.dataset.f]??(el.dataset.f==='spAb'?'int':'');if(el.value!=String(v))el.value=v}
   if(act!==$('#f-race')){setSel($('#f-race'),c.race||'');}
   if(act!==$('#f-sub'))fillSubs(c.race,c.subrace);
   $('#f-sub').disabled=true;
   if(act!==$('#f-cls'))setSel($('#f-cls'),c.cls||'');
+  {const S2=SUBCLS[classKey(c.cls)],lv=num(c.level,1);$('#subclsTxt').textContent=S2&&S2.l[c.subcls]?`${c.subcls} : ${S2.l[c.subcls]}${lv<S2.lv?` (pouvoirs au niveau ${S2.lv})`:''}`:'';}
   for(const el of L.querySelectorAll('[data-s]'))el.checked=!!c.saves?.[el.dataset.s];
   for(const el of L.querySelectorAll('[data-k]:not([data-l])'))el.checked=!!c.skills?.[el.dataset.k];
   for(const el of L.querySelectorAll('[data-m]'))if(el!==act&&!pend.money)el.value=num(c.money?.[el.dataset.m]);
@@ -1146,12 +1151,96 @@ function fillSheet(){
 }
 
 /* ---------- Création de personnage ---------- */
+/* ---------- Sous-classes, historiques, équipement de départ ---------- */
+const SUBCLS={
+  barbare:{lv:3,n:'Voie primitive',l:{'Voie du berserker':'Frénésie : une attaque en plus en action bonus pendant la rage.','Voie du guerrier totémique':'Esprit animal (ours, aigle, loup) qui renforce ta rage.'}},
+  barde:{lv:3,n:'Collège bardique',l:{'Collège du savoir':'Compétences en plus et Mots cinglants pour gêner l’ennemi.','Collège de la vaillance':'Armures intermédiaires, boucliers, armes de guerre ; inspiration au combat.'}},
+  clerc:{lv:1,n:'Domaine divin',l:{'Domaine de la connaissance':'Langues et compétences de savoir, sorts de divination.','Domaine de la duperie':'Bénédiction de l’escroc, illusions et tromperie.','Domaine de la guerre':'Armures lourdes et armes de guerre, attaques bonus.','Domaine de la lumière':'Lumière, feu ; Embrasement protecteur contre les attaques.','Domaine de la nature':'Druidisme, armures lourdes, contrôle des bêtes et plantes.','Domaine de la tempête':'Armures lourdes ; Colère de la tempête (foudre, tonnerre).','Domaine de la vie':'Armures lourdes ; tes sorts de soin rendent plus de PV.'}},
+  druide:{lv:2,n:'Cercle druidique',l:{'Cercle de la terre':'Sorts de terrain en plus et Récupération naturelle.','Cercle de la lune':'Forme sauvage de combat, bêtes plus puissantes.'}},
+  ensorceleur:{lv:1,n:'Origine magique',l:{'Lignée draconique':'Ancêtre dragon : +1 PV par niveau, CA 13 + DEX sans armure.','Magie sauvage':'Ta magie peut déclencher des effets imprévisibles.'}},
+  guerrier:{lv:3,n:'Archétype martial',l:{'Champion':'Coups critiques sur 19-20, athlète remarquable.','Maître de guerre':'Dés de supériorité et manœuvres tactiques.','Chevalier occultiste':'Sorts de magicien (abjuration, évocation), arme liée.'}},
+  magicien:{lv:2,n:'Tradition arcanique',l:{'École d’abjuration':'Protection arcanique qui absorbe les dégâts.','École de divination':'Présage : deux d20 tirés à l’avance à utiliser.','École d’enchantement':'Regard hypnotique, charmes renforcés.','École d’évocation':'Sculpter les sorts pour épargner tes alliés.','École d’illusion':'Illusion mineure améliorée, illusions plus réelles.','École d’invocation':'Transposition, invocations plus robustes.','École de nécromancie':'Moisson macabre : tu regagnes des PV en tuant.','École de transmutation':'Alchimie mineure, pierre du transmutateur.'}},
+  moine:{lv:3,n:'Tradition monastique',l:{'Voie de la main ouverte':'Déluge de coups qui renverse ou repousse.','Voie de l’ombre':'Sorts d’ombre et téléportation entre les ombres.','Voie des quatre éléments':'Disciplines élémentaires grâce au ki.'}},
+  occultiste:{lv:1,n:'Protecteur d’outre-monde',l:{'L’Archifée':'Présence féerique : charmer ou effrayer.','Le Fiélon':'Bénédiction du ténébreux : PV temporaires en tuant.','Le Grand Ancien':'Télépathie, esprit éveillé.'}},
+  paladin:{lv:3,n:'Serment sacré',l:{'Serment de dévotion':'Arme sacrée (+CHA au toucher), renvoi des impies.','Serment des anciens':'Courroux de la nature, protection contre les sorts.','Serment de vengeance':'Vœu d’hostilité : avantage contre un ennemi.'}},
+  rodeur:{lv:3,n:'Archétype de rôdeur',l:{'Chasseur':'Proie du chasseur : +1d8 dégâts, défenses spéciales.','Maître des bêtes':'Un compagnon animal combat à tes côtés.'}},
+  roublard:{lv:3,n:'Archétype de roublard',l:{'Voleur':'Mains lestes, grimpe vite, utilise les objets magiques.','Assassin':'Avantage et critique contre les cibles surprises.','Escroc arcanique':'Sorts de magicien (enchantement, illusion), main du mage invisible.'}},
+  artificier:{lv:3,n:'Spécialité',l:{'Alchimiste':'Élixirs expérimentaux, soins et acide renforcés.','Artilleur':'Canon occulte et sorts de dégâts renforcés.','Forgeron de guerre':'Défenseur d’acier, un compagnon mécanique.','Armurier':'Armure arcanique (gardien ou infiltrateur).'}}
+};
+const BACKGROUNDS={
+  'Acolyte':{sk:['pspi','reli'],po:15,f:'Abri du fidèle',x:'2 langues au choix.',it:['Symbole sacré','Livre de prières','Bâtonnets d’encens×5','Habits de cérémonie','Vêtements communs']},
+  'Artisan de guilde':{sk:['pspi','pers'],po:15,f:'Membre de guilde',x:'Outils d’artisan, 1 langue.',it:['Outils d’artisan','Lettre d’introduction de la guilde','Vêtements de voyage']},
+  'Artiste':{sk:['acro','repr'],po:15,f:'À la demande générale',x:'Kit de déguisement, un instrument.',it:['Instrument de musique','Cadeau d’un admirateur','Costume']},
+  'Charlatan':{sk:['esca','trom'],po:15,f:'Fausse identité',x:'Kit de déguisement, kit de contrefaçon.',it:['Habits fins','Kit de déguisement','Outils d’escroquerie']},
+  'Criminel':{sk:['disc','trom'],po:15,f:'Contact criminel',x:'Outils de voleur, un jeu.',it:['Pied-de-biche','Vêtements sombres à capuche']},
+  'Enfant des rues':{sk:['disc','esca'],po:10,f:'Secrets de la ville',x:'Kit de déguisement, outils de voleur.',it:['Petit couteau','Carte de la ville','Souris apprivoisée','Souvenir de tes parents','Vêtements communs']},
+  'Ermite':{sk:['mede','reli'],po:5,f:'Découverte',x:'Kit d’herboriste, 1 langue.',it:['Étui à parchemins de notes','Couverture d’hiver','Kit d’herboriste','Vêtements communs']},
+  'Héros du peuple':{sk:['dres','surv'],po:10,f:'Hospitalité rustique',x:'Outils d’artisan, véhicules terrestres.',it:['Outils d’artisan','Pelle','Pot en fer','Vêtements communs']},
+  'Marin':{sk:['athl','perc'],po:10,f:'Passage en bateau',x:'Instruments de navigation, véhicules marins.',it:['Cabillot','Corde en soie (15 m)','Porte-bonheur','Vêtements communs']},
+  'Noble':{sk:['hist','pers'],po:25,f:'Privilège',x:'Un jeu, 1 langue.',it:['Habits fins','Chevalière','Lettre de noblesse']},
+  'Sage':{sk:['arca','hist'],po:10,f:'Chercheur',x:'2 langues au choix.',it:['Bouteille d’encre','Plume','Petit couteau','Lettre d’un collègue','Vêtements communs']},
+  'Sauvageon':{sk:['athl','surv'],po:10,f:'Vagabond',x:'Un instrument, 1 langue.',it:['Bâton','Piège à mâchoires','Trophée d’animal','Vêtements de voyage']},
+  'Soldat':{sk:['athl','inti'],po:10,f:'Grade militaire',x:'Un jeu, véhicules terrestres.',it:['Insigne de grade','Trophée d’un ennemi','Jeu de dés','Vêtements communs']}
+};
+const WEAPONS={'Dague':['1d4','fin',.5,'perforant, lancer 6/18 m'],'Épée longue':['1d8','str',1.5,'tranchant, polyvalente 1d10'],'Épée courte':['1d6','fin',1,'perforant'],'Rapière':['1d8','fin',1,'perforant'],
+  'Hache à deux mains':['1d12','str',3.5,'tranchant, deux mains'],'Épée à deux mains':['2d6','str',3,'tranchant, deux mains'],'Hachette':['1d6','str',1,'tranchant, lancer 6/18 m'],'Javeline':['1d6','str',1,'perforant, lancer 9/36 m'],
+  'Arc court':['1d6','dex',1,'perforant, portée 24/96 m'],'Arc long':['1d8','dex',1,'perforant, portée 45/180 m'],'Arbalète légère':['1d8','dex',2.5,'perforant, portée 24/96 m'],
+  'Masse d’armes':['1d6','str',2,'contondant'],'Marteau de guerre':['1d8','str',1,'contondant, polyvalent 1d10'],'Bâton':['1d6','str',2,'contondant, polyvalent 1d8'],'Cimeterre':['1d6','fin',1.5,'tranchant'],
+  'Lance':['1d6','str',1.5,'perforant, lancer 6/18 m'],'Fléchette':['1d4','fin',.1,'perforant, lancer 6/18 m'],'Massue':['1d4','str',1,'contondant'],'Cabillot':['1d4','str',1,'contondant']};
+const ARMORS={'Armure de cuir':[11,99,5],'Armure de cuir clouté':[12,99,6.5],'Armure de peau':[12,2,6],'Chemise de mailles':[13,2,10],'Armure d’écailles':[14,2,22.5],'Cotte de mailles':[16,0,27.5]};
+const GEAR_W={'Bouclier':3,'Bouclier en bois':3,'Sac d’explorateur':27,'Sac d’exploration souterraine':28,'Sac d’ecclésiastique':12,'Sac d’érudit':5,'Sac de diplomate':18,'Sac d’artiste':19,'Sac de cambrioleur':22,
+  'Flèche':.025,'Carreau':.025,'Grimoire':1.5,'Luth':1,'Outils de voleur':.5,'Vêtements communs':1.5,'Vêtements de voyage':2,'Habits fins':3,'Couverture d’hiver':1.5,'Pelle':2.5,'Pot en fer':5,'Pied-de-biche':2.5,'Corde en soie (15 m)':2.5,'Piège à mâchoires':12.5};
+const CLASS_EQ={
+  barbare:{g:[[['Hache à deux mains'],['Épée longue']],[['Hachette×2'],['Masse d’armes']]],f:['Sac d’explorateur','Javeline×4']},
+  barde:{g:[[['Rapière'],['Épée longue'],['Masse d’armes']],[['Sac de diplomate'],['Sac d’artiste']],[['Luth'],['Flûte']]],f:['Armure de cuir','Dague']},
+  clerc:{g:[[['Masse d’armes'],['Marteau de guerre']],[['Armure d’écailles'],['Armure de cuir'],['Cotte de mailles']],[['Arbalète légère','Carreau×20'],['Bâton']],[['Sac d’ecclésiastique'],['Sac d’explorateur']]],f:['Bouclier','Symbole sacré']},
+  druide:{g:[[['Bouclier en bois'],['Bâton']],[['Cimeterre'],['Massue']]],f:['Armure de cuir','Sac d’explorateur','Focaliseur druidique']},
+  ensorceleur:{g:[[['Arbalète légère','Carreau×20'],['Bâton']],[['Sacoche à composantes'],['Focaliseur arcanique']],[['Sac d’exploration souterraine'],['Sac d’explorateur']]],f:['Dague×2']},
+  guerrier:{g:[[['Cotte de mailles'],['Armure de cuir','Arc long','Flèche×20']],[['Épée longue','Bouclier'],['Épée à deux mains']],[['Arbalète légère','Carreau×20'],['Hachette×2']],[['Sac d’exploration souterraine'],['Sac d’explorateur']]],f:[]},
+  magicien:{g:[[['Bâton'],['Dague']],[['Sacoche à composantes'],['Focaliseur arcanique']],[['Sac d’érudit'],['Sac d’explorateur']]],f:['Grimoire']},
+  moine:{g:[[['Épée courte'],['Lance']],[['Sac d’exploration souterraine'],['Sac d’explorateur']]],f:['Fléchette×10']},
+  occultiste:{g:[[['Arbalète légère','Carreau×20'],['Bâton']],[['Sacoche à composantes'],['Focaliseur arcanique']],[['Sac d’érudit'],['Sac d’exploration souterraine']],[['Lance'],['Masse d’armes']]],f:['Armure de cuir','Dague×2']},
+  paladin:{g:[[['Épée longue','Bouclier'],['Épée à deux mains']],[['Javeline×5'],['Masse d’armes']],[['Sac d’ecclésiastique'],['Sac d’explorateur']]],f:['Cotte de mailles','Symbole sacré']},
+  rodeur:{g:[[['Armure d’écailles'],['Armure de cuir']],[['Épée courte×2'],['Hachette×2']],[['Sac d’exploration souterraine'],['Sac d’explorateur']]],f:['Arc long','Flèche×20']},
+  roublard:{g:[[['Rapière'],['Épée courte']],[['Arc court','Flèche×20'],['Épée courte']],[['Sac de cambrioleur'],['Sac d’exploration souterraine'],['Sac d’explorateur']]],f:['Armure de cuir','Dague×2','Outils de voleur']},
+  artificier:{g:[[['Armure de cuir clouté'],['Armure d’écailles']],[['Masse d’armes','Dague'],['Bâton','Dague']]],f:['Arbalète légère','Carreau×20','Outils de voleur','Sac d’exploration souterraine']}
+};
+const itemParse=t=>{const m=String(t).match(/^(.*)×(\d+)$/);return m?{n:m[1],q:+m[2]}:{n:t,q:1}};
+const itemsTxt=a=>a.map(t=>{const x=itemParse(t);return x.q>1?`${x.q} × ${x.n}`:x.n}).join(', ');
+function startGear(k,choice,bg){
+  const E=CLASS_EQ[k];if(!E)return[];const out=[...E.f];
+  E.g.forEach((g,i)=>out.push(...(g[num(choice[i])]||g[0])));
+  if(BACKGROUNDS[bg])out.push(...BACKGROUNDS[bg].it);
+  return out;
+}
+function gearToSheet(items,sc,k,lvl){
+  const inv=[],seen={};
+  for(const t of items){const x=itemParse(t);if(seen[x.n]){seen[x.n].q+=x.q;continue}
+    const w=WEAPONS[x.n]?.[2]??ARMORS[x.n]?.[2]??GEAR_W[x.n]??.5;const o={n:x.n,q:x.q,w};seen[x.n]=o;inv.push(o)}
+  const pb=prof(lvl),attacks=[];
+  for(const o of inv){const W2=WEAPONS[o.n];if(!W2)continue;
+    let ab=W2[1]==='fin'||(k==='moine'&&W2[1]==='str')?(mod(sc.dex)>mod(sc.str)?'dex':'str'):W2[1];const m=mod(sc[ab]);
+    attacks.push({n:`${o.n} (${W2[3]})`,b:sign(pb+m),d:W2[0]+(m?sign(m):'')})}
+  let ac=10+mod(sc.dex);
+  for(const o of inv){const A=ARMORS[o.n];if(A)ac=Math.max(ac,A[0]+Math.min(mod(sc.dex),A[1]))}
+  const armored=inv.some(o=>ARMORS[o.n]),shield=inv.some(o=>/^Bouclier/.test(o.n));
+  if(!armored&&k==='barbare')ac=Math.max(ac,10+mod(sc.dex)+mod(sc.con));
+  if(!armored&&!shield&&k==='moine')ac=Math.max(ac,10+mod(sc.dex)+mod(sc.wis));
+  if(shield&&k!=='moine')ac+=2;
+  return{inv,attacks,ac};
+}
+function fillSubcls(c){const el=$('#f-subcls');if(!el)return;const k=classKey(c.cls),S2=SUBCLS[k];
+  const key=k+'|'+(c.subcls||'');if(el.dataset.key!==key){el.dataset.key=key;
+    el.innerHTML=`<option value="">${S2?'À choisir (niveau '+S2.lv+')':'—'}</option>`+(S2?Object.keys(S2.l).map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(''):'');
+    if(c.subcls&&!(S2&&S2.l[c.subcls]))el.insertAdjacentHTML('beforeend',`<option value="${esc(c.subcls)}">${esc(c.subcls)}</option>`)}
+  $('#subclsLbl').textContent=S2?S2.n:'Sous-classe';
+}
 let WZ=null;
 const STD=[15,14,13,12,10,8],zeros=()=>Object.fromEntries(AB.map(([k])=>[k,0]));
 const bonusTxt=b=>Object.entries(b).map(([k,v])=>`${ABS[k]} +${v}`).join(', ');
 function openWiz(c){
   if(WZ)return;
-  WZ={step:1,name:c.name||me.name,race:RACES[c.race]?c.race:'',sub:c.subrace||'',cls:CLS_NAMES.includes(c.cls)?c.cls:'',mode:'pb',base:Object.fromEntries(AB.map(([k])=>[k,8])),std:{},pick:[]};
+  WZ={step:1,name:c.name||me.name,race:RACES[c.race]?c.race:'',sub:c.subrace||'',cls:CLS_NAMES.includes(c.cls)?c.cls:'',subcls:c.subcls||'',bg:BACKGROUNDS[c.bg]?c.bg:'',eq:[],gear:true,mode:'pb',base:Object.fromEntries(AB.map(([k])=>[k,8])),std:{},pick:[]};
   const el=document.createElement('div');el.id='wiz';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Création de personnage');
   document.body.append(el);el.addEventListener('click',wizClick);el.addEventListener('input',wizInput);wizRender();
 }
@@ -1163,6 +1252,7 @@ function wizErr(){
   const st=WZ.step,rb=raceBonus(WZ.race,WZ.sub);
   if(st===1){if(!WZ.name.trim())return'Donne un nom à ton personnage.';if(!WZ.race)return'Choisis une race.'}
   if(st===2&&!WZ.cls)return'Choisis une classe.';
+  if(st===4&&!WZ.bg)return'Choisis un historique.';
   if(st===3){if(WZ.mode==='pb'&&pbUsed()>27)return'Tu as dépensé plus de 27 points.';
     if(WZ.mode==='std'&&AB.some(([k])=>!WZ.std[k]))return'Attribue les six valeurs du tableau.';
     if(WZ.pick.length!==rb.pts)return`Choisis ${rb.pts} caractéristiques pour tes +1 de race.`}
@@ -1178,6 +1268,9 @@ function wizRender(){
     ${Rc?`<p class="mut" style="margin:0">${Rc.t} ${Rc.subs?.[WZ.sub]?.t||''}</p>`:''}`;
   }else if(st===2){
     body=`<h3>Classe</h3><div class="wgrid">${CLS_NAMES.map(n=>{const k=classKey(n),C=CLS[k];return`<button type="button" data-wcls="${n}" aria-pressed="${WZ.cls===n}">${n}<small>Dé de vie d${C.hd} · Sauv. ${SAVES[k].map(a=>ABS[a]).join(', ')}${C.ab?` · Sorts (${ABS[C.ab]})`:''}</small></button>`}).join('')}</div>`;
+    const S2=SUBCLS[classKey(WZ.cls)];
+    if(S2){const lv=num(myChar()?.level,1);body+=`<h3>${S2.n} <span class="mut" style="font-size:13px;font-weight:400">(sous-classe${lv<S2.lv?`, ses pouvoirs arrivent au niveau ${S2.lv}`:''})</span></h3>
+      <div class="wgrid">${Object.entries(S2.l).map(([n,t])=>`<button type="button" data-wsubcls="${esc(n)}" aria-pressed="${WZ.subcls===n}">${esc(n)}<small>${esc(t)}</small></button>`).join('')}<button type="button" data-wsubcls="" aria-pressed="${!WZ.subcls}">Choisir plus tard<small>Tu pourras la choisir sur ta fiche.</small></button></div>`}
   }else if(st===3){
     const b=wizBase(),sc=wizScores(),left=27-pbUsed(),usedStd=Object.values(WZ.std).map(Number);
     body=`<h3>Caractéristiques</h3>
@@ -1191,27 +1284,45 @@ function wizRender(){
       <span class="rb">${(rb.b[k]||0)+(WZ.pick.includes(k)?1:0)?'+'+((rb.b[k]||0)+(WZ.pick.includes(k)?1:0)):''}</span>
       <span class="tot">${sc[k]} <small class="mut">(${sign(mod(sc[k]))})</small></span></div>`).join('')}</div>
     ${rb.pts?`<h3>+1 de race au choix (${WZ.pick.length}/${rb.pts})</h3><div class="row">${AB.filter(([k])=>!(rb.b[k])).map(([k,s2,n])=>`<label class="row" style="color:var(--ink);gap:4px"><input type="checkbox" data-wpick="${k}" style="width:18px;height:18px"${WZ.pick.includes(k)?' checked':''}> ${n}</label>`).join('')}</div>`:''}`;
+  }else if(st===4){
+    const B=BACKGROUNDS[WZ.bg];
+    body=`<h3>Historique</h3><p class="mut" style="margin:0">Ce que faisait ton personnage avant l’aventure. Il donne 2 compétences maîtrisées, un peu d’équipement et de l’or.</p>
+    <div class="wgrid">${Object.entries(BACKGROUNDS).map(([n,x])=>`<button type="button" data-wbg="${esc(n)}" aria-pressed="${WZ.bg===n}">${esc(n)}<small>${x.sk.map(s2=>SK.find(z=>z[0]===s2)[1]).join(', ')} · ${x.po} po</small></button>`).join('')}</div>
+    ${B?`<p class="mut" style="margin:0"><b>${esc(WZ.bg)}</b> : compétences ${B.sk.map(s2=>SK.find(z=>z[0]===s2)[1]).join(' et ')} · aptitude « ${esc(B.f)} » · ${esc(B.x)}<br>Équipement : ${esc(itemsTxt(B.it))}, ${B.po} po.</p>`:''}`;
+  }else if(st===5){
+    const k=classKey(WZ.cls),E=CLASS_EQ[k];
+    body=`<h3>Équipement de départ (${esc(WZ.cls)})</h3>
+    <label class="row" style="color:var(--ink);gap:6px"><input type="checkbox" data-wgear="1" style="width:18px;height:18px"${WZ.gear?' checked':''}> Recevoir l’équipement de départ (armes, armure, sac)</label>
+    ${WZ.gear&&E?`${E.g.map((g,i)=>`<div><b style="font-size:14px">Choix ${i+1}</b><div class="wgrid" style="margin-top:4px">${g.map((o,j)=>`<button type="button" data-weq="${i}|${j}" aria-pressed="${num(WZ.eq[i])===j}">${esc(itemsTxt(o))}<small>${o.map(t=>{const n=itemParse(t).n,W2=WEAPONS[n],A=ARMORS[n];return W2?`${n} : ${W2[0]}`:A?`${n} : CA ${A[0]}${A[1]?A[1]>9?' + DEX':' + DEX (max 2)':''}`:/^Bouclier/.test(n)?'+2 CA':''}).filter(Boolean).join(' · ')||'&nbsp;'}</small></button>`).join('')}</div></div>`).join('')}
+    ${E.f.length?`<p class="mut" style="margin:0">Toujours inclus : ${esc(itemsTxt(E.f))}.</p>`:''}`:''}
+    ${WZ.bg?`<p class="mut" style="margin:0">De ton historique (${esc(WZ.bg)}) : ${esc(itemsTxt(BACKGROUNDS[WZ.bg].it))}, ${BACKGROUNDS[WZ.bg].po} po.</p>`:''}`;
   }else{
     const sc=wizScores(),k=classKey(WZ.cls),C=CLS[k],lvl=num(myChar()?.level,1),hl=rb.hpl;
+    const G=WZ.gear?gearToSheet(startGear(k,WZ.eq,''),sc,k,lvl):null,B=BACKGROUNDS[WZ.bg];
     const hp=Math.max(1,C.hd+mod(sc.con)+(lvl-1)*Math.max(1,Math.floor(C.hd/2)+1+mod(sc.con))+hl*lvl);
-    body=`<h3>${esc(WZ.name)} · ${WZ.sub||WZ.race} · ${WZ.cls} niv. ${lvl}</h3>
+    body=`<h3>${esc(WZ.name)} · ${WZ.sub||WZ.race} · ${WZ.cls}${WZ.subcls?' ('+esc(WZ.subcls)+')':''} niv. ${lvl}</h3>
+    <p class="mut" style="margin:0">Historique : <b>${esc(WZ.bg)}</b>${B?` · compétences ${B.sk.map(s2=>SK.find(z=>z[0]===s2)[1]).join(', ')}`:''}</p>
     <div class="wsum">${AB.map(([a,s2])=>`<div>${s2}<b>${sc[a]}</b><span class="mut">${sign(mod(sc[a]))}</span></div>`).join('')}</div>
-    <div class="stat" style="font-size:15px"><span>PV <b>${hp}</b></span><span>CA <b>${10+mod(sc.dex)}</b> (sans armure)</span><span>Vitesse <b>${String(rb.speed||9).replace('.',',')} m</b></span><span>Initiative <b>${sign(mod(sc.dex))}</b></span><span>Sauvegardes <b>${SAVES[k].map(a=>ABS[a]).join(', ')}</b></span>${C.ab?`<span>DD des sorts <b>${8+prof(lvl)+mod(sc[C.ab])}</b></span>`:''}</div>
-    <p class="mut" style="margin:0">Ensuite, sur ta fiche : ajoute ton armure (CA), tes compétences maîtrisées, tes attaques, ton équipement et tes sorts.${asiLevels(k).some(l=>l<=lvl)?' Tu recevras aussi les points de caractéristique de tes niveaux déjà atteints.':''}</p>`;
+    <div class="stat" style="font-size:15px"><span>PV <b>${hp}</b></span><span>CA <b>${G?G.ac:10+mod(sc.dex)}</b>${G?'':' (sans armure)'}</span><span>Vitesse <b>${String(rb.speed||9).replace('.',',')} m</b></span><span>Initiative <b>${sign(mod(sc.dex))}</b></span><span>Sauvegardes <b>${SAVES[k].map(a=>ABS[a]).join(', ')}</b></span>${C.ab?`<span>DD des sorts <b>${8+prof(lvl)+mod(sc[C.ab])}</b></span>`:''}</div>
+    ${G&&G.attacks.length?`<p class="mut" style="margin:0">Attaques : ${G.attacks.map(a=>`${esc(a.n.replace(/ \(.*/,''))} ${a.b} (${a.d})`).join(' · ')}</p>`:''}
+    <p class="mut" style="margin:0">Ensuite, sur ta fiche : coche tes autres compétences de classe${C.c?' et choisis tes sorts':''}.${asiLevels(k).some(l=>l<=lvl)?' Tu recevras aussi les points de caractéristique de tes niveaux déjà atteints.':''}</p>`;
   }
   const err=wizErr();
   el.innerHTML=`<div class="box"><h2>Création de personnage</h2>
-    <div class="wsteps">${['Race','Classe','Caractéristiques','Résumé'].map((n,i)=>`<span class="${i+1===st?'on':''}">${i+1}. ${n}</span>`).join('')}</div>
+    <div class="wsteps">${['Race','Classe','Caractéristiques','Historique','Équipement','Résumé'].map((n,i)=>`<span class="${i+1===st?'on':''}">${i+1}. ${n}</span>`).join('')}</div>
     ${body}
     <div class="wnav">${st>1?'<button type="button" data-wprev="1">◀ Retour</button>':'<span></span>'}
-    ${st<4?`<button type="button" class="pri" data-wnext="1">Suivant ▶</button>`:'<button type="button" class="gold" data-wcreate="1">Créer mon personnage</button>'}</div>
-    ${err&&st<4?`<p class="mut" style="margin:0;text-align:end">${err}</p>`:''}</div>`;
+    ${st<6?`<button type="button" class="pri" data-wnext="1">Suivant ▶</button>`:'<button type="button" class="gold" data-wcreate="1">Créer mon personnage</button>'}</div>
+    ${err&&st<6?`<p class="mut" style="margin:0;text-align:end">${err}</p>`:''}</div>`;
 }
 function wizClick(e){
   const b=e.target.closest('button');if(!b||!WZ)return;const d=b.dataset;
   if(d.wrace){WZ.race=d.wrace;const subs=RACES[d.wrace].subs;WZ.sub=subs?Object.keys(subs)[0]:'';WZ.pick=[]}
   else if(d.wsub){WZ.sub=d.wsub;WZ.pick=[]}
-  else if(d.wcls)WZ.cls=d.wcls;
+  else if(d.wcls){if(WZ.cls!==d.wcls){WZ.subcls='';WZ.eq=[]}WZ.cls=d.wcls}
+  else if(d.wsubcls!=null)WZ.subcls=d.wsubcls;
+  else if(d.wbg)WZ.bg=d.wbg;
+  else if(d.weq){const[i,j]=d.weq.split('|').map(Number);WZ.eq[i]=j}
   else if(d.wmode)WZ.mode=d.wmode;
   else if(d.wpb){const k=d.wpb,v=WZ.base[k]+(+d.d);if(v<8||v>15)return;if(+d.d>0&&pbUsed()-PB[WZ.base[k]]+PB[v]>27)return toast('Plus assez de points.');WZ.base[k]=v}
   else if(d.wnext){const er=wizErr();if(er)return toast(er);WZ.step++;$('#wiz').scrollTop=0}
@@ -1223,6 +1334,7 @@ function wizClick(e){
 function wizInput(e){
   const t=e.target;if(!WZ)return;
   if(t.id==='wzName'){WZ.name=t.value;return}
+  if(t.dataset.wgear){WZ.gear=t.checked;wizRender();return}
   if(t.dataset.wstd){WZ.std[t.dataset.wstd]=t.value?num(t.value):'';wizRender()}
   if(t.dataset.wpick){const k=t.dataset.wpick,n=raceBonus(WZ.race,WZ.sub).pts;
     if(t.checked){if(WZ.pick.length>=n){t.checked=false;return toast(`Seulement ${n} au choix.`)}WZ.pick.push(k)}else WZ.pick=WZ.pick.filter(x=>x!==k);wizRender()}
@@ -1232,12 +1344,18 @@ async function wizCreate(){
   const sc=wizScores(),rb=raceBonus(WZ.race,WZ.sub),lvl=num(c.level,1),k=classKey(WZ.cls);
   const cp=applyClass({...c,race:WZ.race,subrace:WZ.sub,level:lvl,...sc,hp:1,hpMax:0},WZ.cls);
   const pts=asiLevels(k).filter(l=>l<=lvl).length*2;
-  const p={...cp,name:WZ.name.trim().slice(0,40),race:WZ.race,subrace:WZ.sub,...sc,speed:rb.speed||9,ac:10+mod(sc.dex),asi:pts,asiMax:pts,asiUp:zeros(),hdUsed:0,created:true};
+  const p={...cp,name:WZ.name.trim().slice(0,40),race:WZ.race,subrace:WZ.sub,subcls:WZ.subcls||'',bg:WZ.bg,...sc,speed:rb.speed||9,ac:10+mod(sc.dex),asi:pts,asiMax:pts,asiUp:zeros(),hdUsed:0,created:true};
+  const B=BACKGROUNDS[WZ.bg];
+  if(B){p.skills=Object.fromEntries(SK.map(([s2])=>[s2,B.sk.includes(s2)]));
+    const line=`Historique : ${WZ.bg} — aptitude « ${B.f} ». ${B.x}`,old=String(c.notes||'').split('\n').filter(l=>!l.startsWith('Historique : ')).join('\n').trim();
+    p.notes=(line+(old?'\n'+old:'')).slice(0,5000)}
+  if(WZ.gear){const G=gearToSheet(startGear(k,WZ.eq,WZ.bg),sc,k,lvl);p.inv=G.inv;p.attacks=G.attacks;p.ac=G.ac;
+    p.money={pc:0,pa:0,pe:0,po:B?B.po:0,pp:0}}
   pend={};clearTimeout(pendT);
   const ok=await W(db.doc(`games/${me.code}/chars/${me.charId}`).update(p)).then(()=>true,()=>false);
   if(!ok)return;
-  sysLog(`${p.name} entre en scène : ${WZ.sub||WZ.race}, ${WZ.cls} de niveau ${lvl}.`);
-  closeWiz();toast('Personnage créé ! Complète ta fiche : armure, compétences, équipement.');
+  sysLog(`${p.name} entre en scène : ${WZ.sub||WZ.race}, ${WZ.cls}${WZ.subcls?' ('+WZ.subcls+')':''} de niveau ${lvl}, ${WZ.bg.toLowerCase()}.`);
+  closeWiz();toast('Personnage créé ! Équipement, attaques et CA sont sur ta fiche.');
 }
 
 /* ---------- Initiative ---------- */
