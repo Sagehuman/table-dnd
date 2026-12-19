@@ -89,6 +89,14 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}
 .pip.on{background:var(--redt)}
 .spst{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .spst b{font:700 20px/1 Cinzel,serif}
+.lvl{display:grid;gap:6px;padding:10px;border-radius:10px;background:var(--field)}
+.xpbar{height:8px;border-radius:6px;background:var(--line);overflow:hidden}.xpbar i{display:block;height:100%;background:var(--gold)}
+.asi{background:var(--gold);color:#22160a;border-radius:10px;padding:8px 10px;font-weight:600}
+.pb{font-size:13px;padding:6px 10px;border-radius:10px;border:1px dashed var(--line)}
+.ab .pm{display:grid;grid-template-columns:26px minmax(0,1fr) 26px;gap:3px;align-items:center}
+.ab .pm button{min-height:30px;padding:0}
+.ab.up{border-color:var(--gold)}
+.pc .xp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pc .xp input{width:80px}
 .sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
 .tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;color:var(--mut)}
@@ -302,6 +310,34 @@ const toast=t=>{let e=$('.toast');if(!e){e=document.createElement('div');e.class
 const AB=[['str','FOR','Force'],['dex','DEX','Dextérité'],['con','CON','Constitution'],['int','INT','Intelligence'],['wis','SAG','Sagesse'],['cha','CHA','Charisme']];
 const ABN=Object.fromEntries(AB.map(a=>[a[0],a[2]]));
 const SK=[['acro','Acrobaties','dex'],['arca','Arcanes','int'],['athl','Athlétisme','str'],['disc','Discrétion','dex'],['dres','Dressage','wis'],['esca','Escamotage','dex'],['hist','Histoire','int'],['inti','Intimidation','cha'],['inve','Investigation','int'],['mede','Médecine','wis'],['natu','Nature','int'],['perc','Perception','wis'],['pers','Persuasion','cha'],['pspi','Perspicacité','wis'],['reli','Religion','int'],['repr','Représentation','cha'],['surv','Survie','wis'],['trom','Tromperie','cha']];
+/* ---------- Règles de progression (D&D 5e) ---------- */
+const XP=[0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
+const CLS={barbare:{hd:12},barde:{hd:8,c:'full',ab:'cha'},clerc:{hd:8,c:'full',ab:'wis'},druide:{hd:8,c:'full',ab:'wis'},ensorceleur:{hd:6,c:'full',ab:'cha'},
+  guerrier:{hd:10,asi:[6,14]},magicien:{hd:6,c:'full',ab:'int'},moine:{hd:8},occultiste:{hd:8,c:'pact',ab:'cha'},paladin:{hd:10,c:'half',ab:'cha'},
+  rodeur:{hd:10,c:'half',ab:'wis'},roublard:{hd:8,asi:[10]},artificier:{hd:8,c:'arti',ab:'int'}};
+const CLS_NAMES=['Artificier','Barbare','Barde','Clerc','Druide','Ensorceleur','Guerrier','Magicien','Moine','Occultiste','Paladin','Rôdeur','Roublard'];
+const CLS_EN={barbarian:'barbare',bard:'barde',cleric:'clerc',druid:'druide',sorcerer:'ensorceleur',fighter:'guerrier',wizard:'magicien',monk:'moine',warlock:'occultiste',ranger:'rodeur',rogue:'roublard',artificer:'artificier'};
+function classKey(t){const n=String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  for(const k in CLS)if(n.startsWith(k))return k;for(const k in CLS_EN)if(n.startsWith(k))return CLS_EN[k];return ''}
+const FULL=[[],[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]];
+function slotsFor(k,l){const c=CLS[k]?.c;if(!c)return null;
+  if(c==='full')return FULL[l];if(c==='half')return l<2?[]:FULL[Math.ceil(l/2)];if(c==='arti')return FULL[Math.ceil(l/2)];
+  const n=l<2?1:l<11?2:l<17?3:4,lv=Math.min(5,Math.ceil(l/2)),a=[];a[lv-1]=n;return Array.from({length:lv},(_,i)=>a[i]||0)}
+const asiLevels=k=>[4,8,12,16,19,...(CLS[k]?.asi||[])];
+const hdOf=c=>CLS[classKey(c.cls)]?.hd||8;
+const levelFromXp=x=>{let l=1;while(l<20&&num(x)>=XP[l])l++;return l};
+function levelPatch(c,target){
+  const k=classKey(c.cls),hd=CLS[k]?.hd||8,con=mod(c.con);let lvl=num(c.level,1),gained=0,asiG=0;
+  target=Math.min(20,target);
+  while(lvl<target){lvl++;gained+=Math.max(1,Math.floor(hd/2)+1+con);if(asiLevels(k).includes(lvl))asiG+=2}
+  const patch={level:lvl,hpMax:num(c.hpMax,10)+gained,hp:num(c.hp)+gained};
+  if(asiG){patch.asi=num(c.asi)+asiG;patch.asiMax=(num(c.asi)>0?num(c.asiMax):0)+asiG}
+  const t=slotsFor(k,lvl);
+  if(t){const sl={};for(let l=1;l<=9;l++){const m=t[l-1]||0;sl[l]={m,u:Math.min(num(c.slots?.[l]?.u),m)}}patch.slots=sl;if(!c.spAb||c.spAb==='int')patch.spAb=CLS[k].ab}
+  return{patch,gained,asiG};
+}
+const levelMsg=(c,r)=>`${c.name} passe au niveau ${r.patch.level} ! +${r.gained} PV max${r.asiG?`, +${r.asiG} points de caractéristique à répartir`:''}${r.patch.slots?', emplacements de sorts mis à jour':''}.`;
+const PB={8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9};
 const COLORS=['#8c1a2b','#2e6fd1','#2f9e57','#7b3fc4','#d9822b','#1d8a8a','#b8327a','#555'];
 
 /* ---------- Base de données : celle de la plateforme, sinon une base locale de test ---------- */
@@ -452,7 +488,7 @@ function renderGame(){
 /* ---------- Fiche de personnage ---------- */
 function blankChar(owner){
   return{owner,name:owner,race:'',cls:'',level:1,hp:10,hpMax:10,ac:10,speed:9,str:10,dex:10,con:10,int:10,wis:10,cha:10,
-    saves:{},skills:{},attacks:[{n:'Épée longue',b:'+4',d:'1d8+2'}],inv:[{n:'Sac à dos',q:1,w:2.5},{n:'Rations (1 jour)',q:5,w:1},{n:'Corde de chanvre (15 m)',q:1,w:5}],money:{po:15},spAb:'int',slots:{},spells:[],notes:'',color:COLORS[Math.floor(Math.random()*COLORS.length)],ts:Date.now()};
+    saves:{},skills:{},attacks:[{n:'Épée longue',b:'+4',d:'1d8+2'}],inv:[{n:'Sac à dos',q:1,w:2.5},{n:'Rations (1 jour)',q:5,w:1},{n:'Corde de chanvre (15 m)',q:1,w:5}],money:{po:15},spAb:'int',slots:{},spells:[],xp:0,hdUsed:0,asi:0,asiMax:0,notes:'',color:COLORS[Math.floor(Math.random()*COLORS.length)],ts:Date.now()};
 }
 let creating=false;
 async function ensureChar(){
@@ -525,8 +561,15 @@ function buildSheet(){
   <div class="grid2">
     <div><label for="f-name">Nom du personnage</label><input id="f-name" data-f="name" maxlength="40"></div>
     <div><label for="f-race">Espèce (race)</label><input id="f-race" data-f="race" maxlength="30" placeholder="Elfe, Nain…"></div>
-    <div><label for="f-cls">Classe</label><input id="f-cls" data-f="cls" maxlength="30" placeholder="Guerrier, Magicien…"></div>
-    <div><label for="f-level">Niveau</label><input id="f-level" data-f="level" type="number" min="1" max="20"></div>
+    <div><label for="f-cls">Classe</label><input id="f-cls" data-f="cls" maxlength="30" placeholder="Choisis ou écris" list="clsList"></div>
+    <div><label for="f-level">Niveau</label><input id="f-level" data-f="level" type="number" readonly title="Le niveau monte avec l’XP ou le bouton Niveau suivant"></div>
+  </div>
+  <datalist id="clsList">${CLS_NAMES.map(n=>`<option value="${n}">`).join('')}</datalist>
+  <div class="lvl">
+    <div class="row" style="justify-content:space-between"><b id="lvlTxt">Niveau 1</b><span class="mut" id="xpTxt"></span></div>
+    <div class="xpbar"><i id="xpBar"></i></div>
+    <div class="row"><input id="xpAdd" type="number" min="0" placeholder="XP gagnée" aria-label="XP gagnée" style="width:110px"><button type="button" id="bXp">Ajouter l’XP</button><button type="button" id="bLvl" title="Pour les MJ qui font monter de niveau par étapes">Niveau suivant</button></div>
+    <div class="row"><span class="mut" id="hdTxt"></span><button type="button" id="bHd">Dépenser un dé de vie</button></div>
   </div>
   <div class="grid4">
     <div><label for="f-hp">PV</label><input id="f-hp" data-f="hp" type="number"></div>
@@ -536,10 +579,11 @@ function buildSheet(){
   </div>
   <div class="hpbar"><i id="myHp"></i></div>
   <div class="row"><button type="button" id="bInit" class="gold">Initiative <span id="initB"></span></button><button type="button" id="bTok">Placer mon pion</button><button type="button" id="bRest">Repos long</button></div>
-  <div class="abil">${AB.map(([k,s,n])=>`<div class="ab">
+  <div id="abInfo" style="display:grid;gap:6px"></div>
+  <div class="abil">${AB.map(([k,s,n])=>`<div class="ab" id="ab-${k}">
     <button type="button" data-ck="${k}" title="Jet de ${n}">${s}</button>
     <div class="m" id="m-${k}">+0</div>
-    <input id="f-${k}" data-f="${k}" type="number" min="1" max="30" aria-label="Valeur de ${n}">
+    <div class="pm"><button type="button" data-inc="${k}" data-dir="-1" aria-label="Baisser ${n}">−</button><input id="f-${k}" data-f="${k}" type="number" min="1" max="30" aria-label="Valeur de ${n}"><button type="button" data-inc="${k}" data-dir="1" aria-label="Augmenter ${n}">+</button></div>
     <div class="sv"><input type="checkbox" id="sv-${k}" data-s="${k}" aria-label="Maîtrise du jet de sauvegarde de ${n}"><button type="button" data-sv="${k}" style="border:0;background:none;min-height:24px;padding:0 2px;font-size:12px">Sauv. <span id="svb-${k}"></span></button></div>
   </div>`).join('')}</div>
   <p class="mut" style="margin:-4px 0 0">Clique sur une caractéristique, une sauvegarde ou une compétence pour lancer le d20. Coche pour la maîtrise.</p>
@@ -593,8 +637,24 @@ function buildSheet(){
     else if(ds.sk){const s=SK.find(x=>x[0]==ds.sk);d20(`${c.name} · ${s[1]}`,mod(c[s[2]])+(c.skills?.[s[0]]?pb:0))}
     else if(b.id==='bInit')myInit();
     else if(b.id==='bTok')placeToken();
-    else if(b.id==='bRest'){const sl=structuredClone(c.slots||{});for(const l in sl)sl[l].u=0;queue({hp:num(c.hpMax),slots:sl});flush();sysLog(`${c.name} prend un repos long : PV et emplacements de sorts récupérés.`);setTimeout(fillSheet)}
+    else if(b.id==='bRest'){const sl=structuredClone(c.slots||{});for(const l in sl)sl[l].u=0;queue({hp:num(c.hpMax),slots:sl,hdUsed:Math.max(0,num(c.hdUsed)-Math.max(1,Math.floor(num(c.level,1)/2)))});flush();sysLog(`${c.name} prend un repos long : PV, emplacements de sorts et dés de vie récupérés.`);setTimeout(fillSheet)}
     else if(b.id==='bSpAtk'){const ab=c.spAb||'int';d20(`${c.name} · attaque de sort`,pb+mod(c[ab]))}
+    else if(ds.inc){const k=ds.inc,dir=+ds.dir,v=num(c[k],10)+dir,asi=num(c.asi),am=num(c.asiMax);
+      if(v<1||v>30)return;
+      if(dir>0&&asi>0&&v>20)return toast('Avec les points d’amélioration, une caractéristique ne dépasse pas 20.');
+      const p={[k]:v};if(dir>0&&asi>0)p.asi=asi-1;else if(dir<0&&asi<am&&num(c.asiUp?.[k])>0)p.asi=asi+1;
+      if(p.asi!=null){const up={...(c.asiUp||{})};up[k]=num(up[k])+(dir>0?1:-1);const z=Object.fromEntries(AB.map(([x])=>[x,0]));p.asiUp=p.asi>=am||p.asi===0?z:{...z,...up}}
+      queue(p);fillSheet()}
+    else if(b.id==='bXp'){const a=Math.max(0,num($('#xpAdd').value));if(!a)return toast('Indique le nombre d’XP gagnée.');
+      const xp=num(c.xp)+a,lv=levelFromXp(xp);$('#xpAdd').value='';
+      if(lv>num(c.level,1)){const r=levelPatch(c,lv);r.patch.xp=xp;queue(r.patch);flush();sysLog(levelMsg(c,r));toast('Niveau supérieur ! 🎉')}
+      else{queue({xp});flush();sysLog(`${c.name} gagne ${a} XP.`)}
+      setTimeout(fillSheet)}
+    else if(b.id==='bLvl'){const l=num(c.level,1);if(l>=20)return toast('Niveau maximum atteint.');
+      const r=levelPatch(c,l+1);if(num(c.xp)<XP[l])r.patch.xp=XP[l];queue(r.patch);flush();sysLog(levelMsg(c,r));toast('Niveau supérieur ! 🎉');setTimeout(fillSheet)}
+    else if(b.id==='bHd'){const left=num(c.level,1)-num(c.hdUsed);if(left<=0)return toast('Plus de dé de vie : un repos long en rend la moitié.');
+      const con=mod(c.con);roll(`${c.name} · dé de vie (repos court)`,`1d${hdOf(c)}${con?sign(con):''}`).then(r=>{if(!r)return;const cc=local();
+        queue({hp:Math.min(num(cc.hpMax),num(cc.hp)+Math.max(0,r.total)),hdUsed:num(cc.hdUsed)+1});flush();setTimeout(fillSheet)})}
     else if(ds.add){const arr=structuredClone(c[ds.add]||[]);arr.push({...LISTS[ds.add].blank});queue({[ds.add]:arr});flush();renderList(ds.add,arr);refreshDerived()}
     else if(ds.del){const arr=structuredClone(c[ds.del]||[]);arr.splice(+ds.i,1);queue({[ds.del]:arr});flush();renderList(ds.del,arr);refreshDerived()}
     else if(ds.hit!=null){const a=c.attacks?.[+ds.hit];if(a)d20(`${c.name} · attaque : ${a.n}`,num(String(a.b).replace(/\s/g,'')))}
@@ -619,6 +679,18 @@ function refreshDerived(){
   for(const[k]of AB){$('#m-'+k).textContent=sign(mod(c[k]));$('#svb-'+k).textContent=sign(mod(c[k])+(c.saves?.[k]?pb:0))}
   for(const[k,,a]of SK)$('#skb-'+k).textContent=sign(mod(c[a])+(c.skills?.[k]?pb:0));
   $('#initB').textContent=sign(mod(c.dex));
+  const lv=num(c.level,1),xp=num(c.xp);
+  $('#lvlTxt').textContent=`Niveau ${lv}${classKey(c.cls)?'':' · choisis une classe dans la liste pour les calculs automatiques'}`;
+  $('#xpTxt').textContent=lv>=20?`${xp} XP · niveau maximum`:`${xp} / ${XP[lv]} XP`;
+  $('#xpBar').style.width=(lv>=20?100:Math.max(0,Math.min(100,(xp-XP[lv-1])/(XP[lv]-XP[lv-1])*100)))+'%';
+  $('#hdTxt').textContent=`Dés de vie : ${Math.max(0,lv-num(c.hdUsed))} / ${lv} (d${hdOf(c)})`;
+  const asi=num(c.asi);let info='';
+  if(asi>0)info+=`<div class="asi">🎉 ${asi} point${asi>1?'s':''} de caractéristique à répartir : utilise les boutons + ci-dessous (2 sur une caractéristique, ou 1 sur deux).</div>`;
+  if(lv===1){const vals=AB.map(([k])=>num(c[k],10));
+    if(vals.every(v=>v>=8&&v<=15)){const used=vals.reduce((t,v)=>t+PB[v],0);info+=`<div class="pb">Achat de points : <b>${used} / 27</b> utilisés${used>27?' · <b style="color:var(--redt)">trop de points !</b>':used===27?' ✓':` · reste ${27-used}`}<span class="mut"> (valeurs de 8 à 15, avant bonus d’espèce)</span></div>`}
+    else info+=`<div class="pb mut">Achat de points : non utilisé (une valeur est hors de 8 à 15, par exemple après un jet de dés ou un bonus d’espèce).</div>`}
+  $('#abInfo').innerHTML=info;
+  for(const[k]of AB)$('#ab-'+k).classList.toggle('up',asi>0);
   hpBar($('#myHp'),c.hp,c.hpMax);
   const sm=mod(c[c.spAb||'int']);$('#spDC').textContent=8+pb+sm;$('#spAtk').textContent=sign(pb+sm);
   const w=(c.inv||[]).reduce((t,o)=>t+num(o.q,1)*(Number(o.w)||0),0),cap=num(c.str,10)*7.5;
@@ -732,11 +804,12 @@ function renderLeft(){
   <div id="mjBody"></div>`;
   const B=$('#mjBody');
   if(mjTab==='pcs'){
-    B.innerHTML=(pcs.length?pcs.map(([id,c])=>{const pb=prof(c.level);return`<div class="pc">
+    B.innerHTML=(pcs.length?`<form class="row" id="fXpAll"><input id="xpAll" type="number" min="1" placeholder="XP pour chaque joueur" style="flex:1 1 120px"><button type="submit" class="gold">Donner l’XP au groupe</button><button type="button" id="bLvAll">+1 niveau au groupe</button></form>`:'')+(pcs.length?pcs.map(([id,c])=>{const pb=prof(c.level);return`<div class="pc">
       <div class="row" style="justify-content:space-between"><h3>${esc(c.name)}</h3><span class="mut">${esc(c.owner)}</span></div>
       <div class="stat"><span>${esc([c.race,c.cls].filter(Boolean).join(' '))||'—'} niv. <b>${num(c.level,1)}</b></span><span>CA <b>${num(c.ac)}</b></span><span>Perception passive <b>${10+mod(c.wis)+(c.skills?.perc?pb:0)}</b></span></div>
       <div class="row"><span>PV <b>${num(c.hp)}</b> / ${num(c.hpMax)}</span></div>
       <div class="hpbar"><i data-hp="${num(c.hp)}" data-max="${num(c.hpMax)}"></i></div>
+      <div class="xp"><span class="mut">Niv. <b>${num(c.level,1)}</b> · ${num(c.xp)} XP</span><input type="number" min="0" placeholder="XP" id="xp-${esc(id)}" aria-label="XP à donner"><button type="button" data-xppc="${esc(id)}">+ XP</button><button type="button" data-lvpc="${esc(id)}">+1 niveau</button></div>
       <div class="row"><input class="amt" type="number" min="1" value="1" id="amt-${esc(id)}" aria-label="Montant"><button type="button" data-dmgpc="${esc(id)}">Dégâts</button><button type="button" data-healpc="${esc(id)}">Soins</button><button type="button" data-open="${esc(id)}">${open.has(id)?'Masquer':'Détails'}</button></div>
       ${open.has(id)?`<div class="stat">${AB.map(([k,s])=>`<span>${s} <b>${num(c[k],10)}</b> (${sign(mod(c[k]))})</span>`).join('')}</div>
         <div class="mut">Attaques : ${(c.attacks||[]).map(a=>esc(`${a.n} ${a.b} (${a.d})`)).join(' · ')||'aucune'}</div>
@@ -746,6 +819,8 @@ function renderLeft(){
     </div>`}).join(''):`<p class="mut">Aucun joueur pour l’instant. Donne-leur le code <b>${esc(me.code)}</b> : leur fiche apparaîtra ici dès qu’ils rejoindront.</p>`)
     ;
     B.querySelectorAll('[data-hp]').forEach(i=>hpBar(i,i.dataset.hp,i.dataset.max));
+    const fx=$('#fXpAll');if(fx)fx.onsubmit=async e=>{e.preventDefault();const a=Math.max(0,num($('#xpAll').value));if(!a)return toast('Indique un nombre d’XP.');
+      $('#xpAll').value='';for(const[id,c]of S.chars)await giveXp(id,c,a);sysLog(`Le groupe gagne ${a} XP chacun.`)};
   }else if(mjTab==='mons'){
     B.innerHTML=`<form id="fMon" class="grid4" style="grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));align-items:end">
       <div><label for="mN">Nom</label><input id="mN" placeholder="Gobelin" maxlength="30"></div>
@@ -782,9 +857,21 @@ $('#left').addEventListener('click',async e=>{
     W(db.collection(G+'/log').add({ts:Date.now(),who:me.name,kind:'sys',label:'',total:0,detail:`${c.name} ${ds.dmgpc?'subit '+a+' dégâts':'récupère '+a+' PV'} (${hp}/${num(c.hpMax)} PV).`})).catch(()=>{})}
   else if(ds.dmgm||ds.healm){const id=ds.dmgm||ds.healm,m=S.mons.get(id);if(!m)return;const a=amt(id);
     const hp=ds.dmgm?Math.max(0,num(m.hp)-a):Math.min(num(m.hpMax),num(m.hp)+a);W(db.doc(`${G}/mons/${id}`).update({hp})).catch(()=>{})}
+  else if(ds.xppc){const c=S.chars.get(ds.xppc);const a=Math.max(0,num($('#xp-'+CSS.escape(ds.xppc))?.value));if(!c)return;if(!a)return toast('Indique un nombre d’XP.');
+    await giveXp(ds.xppc,c,a);sysLog(`${c.name} gagne ${a} XP.`)}
+  else if(b.id==='bLvAll'){let n=0;for(const[id,c]of S.chars){const l=num(c.level,1);if(l>=20)continue;const r=levelPatch(c,l+1);if(num(c.xp)<XP[l])r.patch.xp=XP[l];
+      await W(db.doc(`${G}/chars/${id}`).update(r.patch)).catch(()=>{});sysLog(levelMsg(c,r));n++}
+    toast(n?`Tout le groupe monte d’un niveau !`:'Personne à faire monter de niveau.')}
+  else if(ds.lvpc){const c=S.chars.get(ds.lvpc);if(!c)return;const l=num(c.level,1);if(l>=20)return toast('Niveau maximum atteint.');
+    const r=levelPatch(c,l+1);if(num(c.xp)<XP[l])r.patch.xp=XP[l];await W(db.doc(`${G}/chars/${ds.lvpc}`).update(r.patch)).catch(()=>{});sysLog(levelMsg(c,r))}
   else if(ds.delm){W(db.doc(`${G}/mons/${ds.delm}`).delete()).catch(()=>{})}
   else if(ds.tokm){const m=S.mons.get(ds.tokm);if(m)addToken(m.name,'#333',ds.tokm)}
 });
+async function giveXp(id,c,a){
+  const xp=num(c.xp)+a,lv=levelFromXp(xp);let p={xp};
+  if(lv>num(c.level,1)){const r=levelPatch(c,lv);p={...r.patch,xp};sysLog(levelMsg(c,r))}
+  await W(db.doc(`games/${me.code}/chars/${id}`).update(p)).catch(()=>{});
+}
 async function loadNotes(){
   try{if(uid){const s=await db.doc(`data/users/${uid}/mjnotes/${me.code}`).get();notes=s.exists?(s.data().text||''):''}else notes=localStorage.getItem('jdr-notes-'+me.code)||''}catch(e){}
   if(mjTab==='notes'&&document.activeElement?.id!=='mjNotes')renderLeft();
