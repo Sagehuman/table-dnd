@@ -147,6 +147,9 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
 .terrain{position:absolute;inset:0;display:grid;grid-template-columns:repeat(20,minmax(0,1fr));grid-template-rows:repeat(12,minmax(0,1fr));pointer-events:none}
 .terrain i.w{background:light-dark(#4b414a,#0a080c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.12)}
 .terrain i.o{background:repeating-linear-gradient(45deg,#8d6b44 0 4px,#6f5234 4px 8px);border-radius:28%;margin:10%;box-shadow:0 2px 3px rgba(0,0,0,.35)}
+.terrain.reach i.r{background:color-mix(in srgb,#2f9e57 30%,transparent);box-shadow:inset 0 0 0 1px rgba(47,158,87,.55)}
+#combatBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--red) 12%,var(--panel));border:1px solid var(--line);font-size:14px}
+#combatBar.hide{display:none}#combatBar.me{outline:2px solid var(--gold)}
 .board.edit{cursor:crosshair;outline:3px dashed var(--gold);outline-offset:2px}
 .board.edit .tok{pointer-events:none;opacity:.55}
 .edtools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -283,6 +286,7 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
         <h2>Table de jeu</h2>
         <div class="row" id="boardTools"></div>
       </div>
+      <div id="combatBar" class="hide" aria-live="polite"></div>
       <div class="edtools hide" id="edTools"></div>
       <div class="board" id="board" aria-label="Carte quadrillée, faites glisser les pions"></div>
       <div class="tray">
@@ -896,8 +900,8 @@ function enter(){
   unsubs.push(db.collection(g+'/chars').onSnapshot(s=>{S.chars=new Map(s.docs.map(x=>[x.id,x.data()]));if(!s.metadata.fromCache)ensureChar();renderLeft();renderInit()},err));
   unsubs.push(db.collection(g+'/tokens').onSnapshot(s=>{S.tokens=new Map(s.docs.map(x=>[x.id,x.data()]));renderBoard()},err));
   unsubs.push(db.collection(g+'/log').orderBy('ts','desc').limit(80).onSnapshot(s=>{S.log=s.docs.map(x=>x.data()).reverse();renderLog()},err));
+  unsubs.push(db.collection(g+'/mons').onSnapshot(s=>{S.mons=new Map(s.docs.map(x=>[x.id,x.data()]));if(me.role==='mj')renderLeft();renderInit();renderBoard()},err));
   if(me.role==='mj'){
-    unsubs.push(db.collection(g+'/mons').onSnapshot(s=>{S.mons=new Map(s.docs.map(x=>[x.id,x.data()]));renderLeft();renderInit()},err));
     loadNotes();
   }
   prevCur=null;renderRail();renderLeft();renderBoard();renderTools();
@@ -1102,17 +1106,27 @@ function buildSheet(){
     else if(ds.add){const arr=structuredClone(c[ds.add]||[]);arr.push({...LISTS[ds.add].blank});queue({[ds.add]:arr});flush();renderList(ds.add,arr);refreshDerived();if(ds.add==='attacks')renderList('spells',local().spells||[])}
     else if(ds.del){const arr=structuredClone(c[ds.del]||[]);arr.splice(+ds.i,1);queue({[ds.del]:arr});
       if(ds.del==='attacks'){const di=+ds.i,sp=structuredClone(c.spells||[]);let chg=false;for(const x of sp)if(x.w!==''&&x.w!=null){const w=num(x.w);if(w===di){x.w='';chg=true}else if(w>di){x.w=String(w-1);chg=true}}if(chg)queue({spells:sp})}flush();renderList(ds.del,arr);refreshDerived();if(ds.del==='attacks')renderList('spells',local().spells||[])}
-    else if(ds.hit!=null){const a=c.attacks?.[+ds.hit];if(a)d20(`${c.name} · attaque : ${a.n}`,num(String(a.b).replace(/\s/g,'')))}
-    else if(ds.dmg!=null){const a=c.attacks?.[+ds.dmg];if(a)roll(`${c.name} · dégâts : ${a.n}`,a.d)}
+    else if(ds.hit!=null){if(notMyTurn())return;const i=+ds.hit,a=c.attacks?.[i];if(!a)return;const short=a.n.replace(/ \(.*/,'');
+      pickTarget(b,short).then(async tg=>{if(tg===null)return;
+        const r=await d20(`${c.name} · attaque : ${short}${tg?' → '+tg.n:''}`,num(String(a.b).replace(/\s/g,'')));if(!r)return;
+        const hit=tg&&tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;
+        lastAtk={i,tg,hit,crit:r.nat===20,ts:Date.now()};
+        await new Promise(z=>setTimeout(z,1200));
+        if(tg&&(hit!==null||r.nat===20||r.nat===1))sysLog(`${short} de ${c.name} sur ${tg.n} : ${r.nat===20?'COUP CRITIQUE ! 💥':r.nat===1?'échec critique, raté.':hit?'touché !':'raté.'}`);
+        if(hit||r.nat===20)toast(`Touché ! Clique sur « Jet de dégâts »${r.nat===20?' (critique : dés doublés)':''}.`);else if(hit===false)toast('Raté…')})}
+    else if(ds.dmg!=null){if(notMyTurn())return;const i=+ds.dmg,a=c.attacks?.[i];if(!a)return;const short=a.n.replace(/ \(.*/,'');
+      const la=lastAtk&&lastAtk.i===i&&Date.now()-lastAtk.ts<180000?lastAtk:null;lastAtk=null;
+      const tg=la&&(la.hit||la.crit)?la.tg:null,f=la?.crit?critF(a.d):a.d;
+      roll(`${c.name} · dégâts : ${short}${tg?' → '+tg.n:''}${la?.crit?' (critique)':''}`,f).then(r=>{if(r&&tg)setTimeout(()=>applyDmg(tg,r.total),1200)})}
     else if(ds.pip){const sl=structuredClone(c.slots||{}),l=ds.pip,m=num(sl[l]?.m);let u=num(sl[l]?.u);u=ds.on==='1'?Math.min(m,u+1):Math.max(0,u-1);sl[l]={m,u};queue({slots:sl});renderSlots({slots:sl})}
-    else if(ds.cast!=null){const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l);
+    else if(ds.cast!=null){if(notMyTurn())return;const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l);
       const doRoll=lvl=>{if(NOROLL.has(x.n)&&!(x.w!==''&&x.w!=null))return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
       if(!l){sysLog(`${c.name} lance ${x.n} (tour de magie).`);doRoll(0);return}
       askLevel(b,c,x,true).then(use=>{if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
         const cc=local(),sl=structuredClone(cc.slots||{});if(num(sl[use]?.m)-num(sl[use]?.u)<=0)return toast('Plus d’emplacement de ce niveau.');
         sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
         sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}).`);doRoll(use)})}
-    else if(ds.sdice!=null){const x=c.spells?.[+ds.sdice];if(!x)return;const l=num(x.l);
+    else if(ds.sdice!=null){if(notMyTurn())return;const x=c.spells?.[+ds.sdice];if(!x)return;const l=num(x.l);
       const go=lvl=>{if(lvl==null)return;const F=spellFormula(c,x,Math.max(l,lvl));if(!F.f)return toast('Indique d’abord les dés du sort, par exemple 3d6.');roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
       if(!l)go(0);else askLevel(b,c,x,false).then(go)}
   };
@@ -1387,7 +1401,7 @@ let prevCur=null;
 const ini0=()=>{const i=S.game?.init;return i&&Array.isArray(i.list)?i:INIT0};
 const sortInit=l=>l.sort((a,b)=>num(b.v)-num(a.v)||num(b.b)-num(a.b));
 const rid=()=>Math.random().toString(36).slice(2,10);
-const setInit=o=>W(db.doc(`games/${me.code}`).update({init:{list:o.list,cur:o.cur||'',round:num(o.round)}})).catch(()=>{});
+const setInit=o=>W(db.doc(`games/${me.code}`).update({init:{list:o.list||[],cur:o.cur||'',round:num(o.round),combat:!!o.combat,tpt:!!o.tpt,used:num(o.used),dash:!!o.dash}})).catch(()=>{});
 const sysLog=t=>W(db.collection(`games/${me.code}/log`).add({ts:Date.now(),who:me.name,kind:'sys',label:'',total:0,detail:t})).catch(()=>{});
 function renderInit(){
   const P=$('#initPane');if(!me||P.classList.contains('hide'))return;
@@ -1401,7 +1415,8 @@ function renderInit(){
   P.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Initiative</h2>${I.round?`<span class="badge">Round ${num(I.round)}</span>`:''}</div>
   ${I.list.length?`<ol class="inil">${rows}</ol>`:`<p class="mut">Pas de combat en cours.${mj?' Lance l’initiative de tout le monde pour commencer.':' Le MJ lancera le combat, ou lance ta propre initiative.'}</p>`}
   ${mj?`<div class="row"><button type="button" data-ia="prev" style="flex:1" aria-label="Tour précédent">◀ Retour</button><button type="button" class="pri" data-ia="next" style="flex:1.6">Suivant ▶</button></div>
-    <button type="button" class="gold" data-ia="all">Lancer l’initiative de tout le monde</button>
+    <button type="button" class="gold" data-ia="all">${I.combat?'Relancer l’initiative':'⚔ Lancer le combat'}</button>
+    ${I.combat?`<label class="row" style="color:var(--ink);gap:6px;font-size:14px"><input type="checkbox" data-tpt="1" style="width:18px;height:18px"${I.tpt?' checked':''}> Tour par tour : seul le joueur dont c’est le tour peut bouger, attaquer et lancer des sorts</label>`:'<p class="mut" style="margin:0;font-size:13px">Lance l’initiative de tous les personnages et monstres, puis active le tour par tour.</p>'}
     <form class="row" id="fIni"><input id="iniN" placeholder="Ajouter : nom" maxlength="30" style="flex:1 1 100px"><input id="iniV" type="number" placeholder="Init." style="width:70px" aria-label="Valeur d’initiative"><button type="submit">+</button></form>
     <button type="button" data-ia="end">Fin du combat</button>`
   :`<button type="button" class="gold" data-ia="me">Lancer mon initiative</button>`}`;
@@ -1420,7 +1435,7 @@ function turn(dir){
   const I=ini0();if(!I.list.length)return;
   let i=I.list.findIndex(e=>e.id===I.cur),r=Math.max(1,num(I.round));
   if(i<0){i=0;r=1}else if(dir>0){i++;if(i>=I.list.length){i=0;r++}}else{i--;if(i<0){i=I.list.length-1;r=Math.max(1,r-1)}}
-  setInit({...I,cur:I.list[i].id,round:r});sysLog(`Round ${r} : au tour de ${I.list[i].n}.`);
+  setInit({...I,cur:I.list[i].id,round:r,used:0,dash:false});sysLog(`Round ${r} : au tour de ${I.list[i].n}.`);
 }
 $('#initPane').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const ds=b.dataset,I=ini0();
@@ -1432,13 +1447,14 @@ $('#initPane').addEventListener('click',e=>{
     const list=[...[...S.chars].map(([id,c])=>({id:rid(),n:c.name,b:mod(c.dex),ref:id,kind:'pc'})),...[...S.mons].map(([id,m])=>({id:rid(),n:m.name,b:num(m.init),ref:id,kind:'mon'}))];
     if(!list.length)return toast('Personne à classer pour l’instant.');
     list.forEach(x=>x.v=d(20)+x.b);sortInit(list);
-    setInit({list,cur:list[0].id,round:1});
-    sysLog('Ordre d’initiative : '+list.map((x,i)=>`${i+1}. ${x.n} (${x.v})`).join(' · ')+`. Round 1 : au tour de ${list[0].n}.`);
+    setInit({list,cur:list[0].id,round:1,combat:true,tpt:true,used:0,dash:false});
+    sysLog('⚔ Le combat commence ! Ordre d’initiative : '+list.map((x,i)=>`${i+1}. ${x.n} (${x.v})`).join(' · ')+`. Round 1 : au tour de ${list[0].n}.`);
   }
   else if(ds.irm){const i=I.list.findIndex(x=>x.id===ds.irm);if(i<0)return;const list=I.list.filter(x=>x.id!==ds.irm);
     let cur=I.cur;if(cur===ds.irm)cur=list.length?list[i%list.length].id:'';setInit({...I,list,cur})}
 });
-$('#initPane').addEventListener('change',e=>{const id=e.target.dataset.iv;if(!id)return;const I=ini0();
+$('#initPane').addEventListener('change',e=>{if(e.target.dataset.tpt){const I=ini0();setInit({...I,tpt:e.target.checked});sysLog(e.target.checked?'Mode tour par tour activé.':'Mode tour par tour désactivé : tout le monde peut agir.');return}
+  const id=e.target.dataset.iv;if(!id)return;const I=ini0();
   const list=I.list.map(x=>x.id===id?{...x,v:num(e.target.value)}:{...x});setInit({...I,list:sortInit(list)});e.target.blur()});
 $('#initPane').addEventListener('submit',e=>{e.preventDefault();const n=$('#iniN').value.trim();if(!n)return toast('Donne un nom.');const I=ini0();
   const list=[...I.list.map(x=>({...x})),{id:rid(),n,v:num($('#iniV').value,d(20)),b:0,ref:'',kind:'mon'}];setInit({...I,list:sortInit(list)});$('#iniN').value='';$('#iniV').value=''});
@@ -1496,21 +1512,22 @@ function renderLeft(){
     const fx=$('#fXpAll');if(fx)fx.onsubmit=async e=>{e.preventDefault();const a=Math.max(0,num($('#xpAll').value));if(!a)return toast('Indique un nombre d’XP.');
       $('#xpAll').value='';for(const[id,c]of S.chars)await giveXp(id,c,a);sysLog(`Le groupe gagne ${a} XP chacun.`)};
   }else if(mjTab==='mons'){
-    B.innerHTML=`<form id="fMon" class="grid4" style="grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));align-items:end">
+    B.innerHTML=`<form id="fMon" class="grid4" style="grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));align-items:end">
       <div><label for="mN">Nom</label><input id="mN" placeholder="Gobelin" maxlength="30"></div>
       <div><label for="mHp">PV</label><input id="mHp" type="number" value="7"></div>
       <div><label for="mAc">CA</label><input id="mAc" type="number" value="15"></div>
       <div><label for="mIn">Init.</label><input id="mIn" type="number" value="2"></div>
+      <div><label for="mSp">Vit. (m)</label><input id="mSp" type="number" value="9" step="1.5"></div>
       <button class="pri" type="submit" style="grid-column:1/-1">Ajouter le monstre</button></form>`+
     (mons.length?mons.map(([id,m])=>`<div class="pc">
-      <div class="row" style="justify-content:space-between"><h3>${esc(m.name)}</h3><span class="stat">CA <b>${num(m.ac)}</b> · Init. <b>${sign(num(m.init))}</b></span></div>
+      <div class="row" style="justify-content:space-between"><h3>${esc(m.name)}</h3><span class="stat">CA <b>${num(m.ac)}</b> · Init. <b>${sign(num(m.init))}</b> · Vit. <b>${String(Number(m.speed)||9).replace('.',',')} m</b></span></div>
       <div class="row"><span>PV <b>${num(m.hp)}</b> / ${num(m.hpMax)}</span></div>
       <div class="hpbar"><i data-hp="${num(m.hp)}" data-max="${num(m.hpMax)}"></i></div>
       <div class="row"><input class="amt" type="number" min="1" value="1" id="amt-${esc(id)}" aria-label="Montant"><button type="button" data-dmgm="${esc(id)}">Dégâts</button><button type="button" data-healm="${esc(id)}">Soins</button><button type="button" data-tokm="${esc(id)}">Pion</button><button type="button" data-delm="${esc(id)}" aria-label="Retirer">×</button></div>
     </div>`).join(''):'<p class="mut">Ajoute les monstres de la rencontre pour suivre leurs PV et leur initiative.</p>');
     B.querySelectorAll('[data-hp]').forEach(i=>hpBar(i,i.dataset.hp,i.dataset.max));
     $('#fMon').onsubmit=e=>{e.preventDefault();const hp=Math.max(1,num($('#mHp').value,1));
-      W(db.collection(`games/${me.code}/mons`).add({name:$('#mN').value.trim()||'Monstre',hp,hpMax:hp,ac:num($('#mAc').value,10),init:num($('#mIn').value),ts:Date.now()})).catch(()=>{});
+      W(db.collection(`games/${me.code}/mons`).add({name:$('#mN').value.trim()||'Monstre',hp,hpMax:hp,ac:num($('#mAc').value,10),init:num($('#mIn').value),speed:Number($('#mSp').value)||9,ts:Date.now()})).catch(()=>{});
       $('#mN').value='';};
   }else{
     B.innerHTML=`<label for="mjNotes">Tes notes de MJ ${uid?'(visibles par toi seul)':'(gardées sur cet appareil)'}</label><textarea id="mjNotes" style="min-height:300px" placeholder="Intrigue, PNJ, secrets, trésors…"></textarea>`;
@@ -1608,7 +1625,7 @@ function renderBoard(){
     {const I=ini0(),cr=I.list.find(x=>x.id===I.cur)?.ref;el.classList.toggle('turn',!!cr&&t.ref===cr)}
     if(dragging?.id!==id){el.style.left=(num(t.x)*100/COLS)+'%';el.style.top=(num(t.y)*100/ROWS)+'%'}
   }
-  sizeTokens();
+  sizeTokens();renderCombat();
 }
 function sizeTokens(){const B=$('#board'),r=B.getBoundingClientRect();if(!r.width)return;
   const d=Math.floor(Math.min(r.width/COLS,r.height/ROWS)*0.84);
@@ -1620,6 +1637,7 @@ $('#board').addEventListener('pointerdown',e=>{
   const el=e.target.closest('.tok');if(!el)return;
   const t=S.tokens.get(el.dataset.id);if(!t)return;
   if(!canMove(t))return toast('Seul le MJ peut déplacer ce pion.');
+  if(me.role!=='mj'&&inCombat()&&ini0().tpt){const ce=curEntry();if(!(ce&&t.ref&&t.ref===ce.ref))return toast(`Ce n’est pas ton tour : au tour de ${ce?.n||'quelqu’un d’autre'}.`)}
   dragging={id:el.dataset.id,el};el.classList.add('drag');el.setPointerCapture(e.pointerId);
 });
 $('#board').addEventListener('pointermove',e=>{
@@ -1632,10 +1650,82 @@ const drop=()=>{
   if(painting){painting=false;saveMap();return}
   if(!dragging)return;const{id,el,x,y}=dragging;dragging=null;el.classList.remove('drag');
   if(x!=null&&me.role!=='mj'&&blocked(x,y)){toast('Impossible : il y a un mur ou un obstacle sur cette case.');renderBoard();return}
+  if(x!=null&&inCombat()){const ce=curEntry(),t=S.tokens.get(id);
+    if(ce&&t&&t.ref&&t.ref===ce.ref&&(x!==num(t.x)||y!==num(t.y))){
+      const dist=reach(num(t.x),num(t.y),COLS*ROWS).get(x+','+y),left=moveBudget();
+      if(dist==null&&me.role!=='mj'){toast('Case inaccessible : le chemin est bloqué.');renderBoard();return}
+      if(dist!=null&&dist>left&&me.role!=='mj'){toast(`Trop loin : il te reste ${fm(Math.max(0,left)*SQ)} m de déplacement.`);renderBoard();return}
+      const I=ini0();setInit({...I,used:num(I.used)+(dist??0)})}}
   if(x!=null)W(db.doc(`games/${me.code}/tokens/${id}`).update({x,y})).catch(()=>renderBoard());
 };
 $('#board').addEventListener('pointerup',drop);$('#board').addEventListener('pointercancel',drop);
 $('#board').addEventListener('dblclick',e=>{const el=e.target.closest('.tok');if(el&&me.role==='mj')W(db.doc(`games/${me.code}/tokens/${el.dataset.id}`).delete()).catch(()=>{})});
+
+/* ---------- Combat ---------- */
+const SQ=1.5,fm=v=>String(Math.round(v*10)/10).replace('.',',');
+const curEntry=()=>{const I=ini0();return I.list.find(x=>x.id===I.cur)||null};
+const inCombat=()=>{const I=ini0();return!!(I.combat&&I.list.length&&I.cur)};
+function myTurn(){const I=ini0();if(!me||me.role==='mj'||!inCombat()||!I.tpt)return true;const e=curEntry();return!!e&&e.ref===me.charId}
+function notMyTurn(){if(myTurn())return false;toast(`Ce n’est pas ton tour : au tour de ${curEntry()?.n||'quelqu’un d’autre'}.`);return true}
+function speedOf(ref){const c=S.chars.get(ref);if(c)return Number(c.speed)||9;const m=S.mons.get(ref);if(m)return Number(m.speed)||9;return 9}
+function curTok(){const e=curEntry();if(!e||!e.ref)return null;for(const[id,t]of S.tokens)if(t.ref===e.ref)return{id,t};return null}
+function moveBudget(){const e=curEntry();if(!e)return 0;const I=ini0();return Math.floor(speedOf(e.ref)/SQ)*(I.dash?2:1)-num(I.used)}
+function reach(sx,sy,max){const D=new Map([[sx+','+sy,0]]),q=[[sx,sy]];
+  while(q.length){const[x,y]=q.shift(),dd=D.get(x+','+y);if(dd>=max)continue;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;
+      if(nx<0||ny<0||nx>=COLS||ny>=ROWS||blocked(nx,ny))continue;
+      if(dx&&dy&&(blocked(x+dx,y)||blocked(x,y+dy)))continue;
+      const k=nx+','+ny;if(!D.has(k)){D.set(k,dd+1);q.push([nx,ny])}}}
+  return D}
+function renderCombat(){
+  const bar=$('#combatBar'),B=$('#board');if(!bar||!me||!B)return;
+  let L=B.querySelector('.reach');
+  if(!L){L=document.createElement('div');L.className='terrain reach';L.innerHTML='<i></i>'.repeat(COLS*ROWS);const T=B.querySelector('.terrain');T?T.after(L):B.prepend(L)}
+  const I=ini0(),e=curEntry(),on=inCombat(),ct=on?curTok():null,mine=!!ct&&(me.role==='mj'||ct.t.ref===me.charId);
+  const left=on?Math.max(0,moveBudget()):0,R=mine&&!editing&&left>0?reach(num(ct.t.x),num(ct.t.y),left):null;
+  [...L.children].forEach((c,i)=>{const k=(i%COLS)+','+Math.floor(i/COLS),v=!!R&&R.get(k)>0;if(c.classList.contains('r')!==v)c.classList.toggle('r',v)});
+  if(!on){bar.classList.add('hide');bar.innerHTML='';return}
+  const my=!!e.ref&&e.ref===me.charId,can=my||me.role==='mj',sp=speedOf(e.ref)*(I.dash?2:1);
+  bar.classList.remove('hide');bar.classList.toggle('me',my);
+  bar.innerHTML=`<span>⚔ <b>Round ${num(I.round)}</b> · au tour de <b>${esc(e.n)}</b>${my?' (c’est toi !)':''}${I.tpt?' <span class="mut">· tour par tour</span>':''}</span>
+    ${e.ref?`<span>🏃 Déplacement : <b>${fm(left*SQ)} m</b> restants sur ${fm(sp)} m${I.dash?' (Foncer)':''}</span>`:''}
+    ${can?`<span class="row" style="gap:6px">${e.ref&&!I.dash?'<button type="button" data-cb="dash" title="Action Foncer : double ton déplacement pour ce tour">Foncer</button>':''}<button type="button" class="pri" data-cb="end">Fin du tour ▶</button></span>`:''}`;
+}
+$('#combatBar').addEventListener('click',e=>{const b=e.target.closest('button[data-cb]');if(!b)return;const I=ini0(),ce=curEntry();if(!ce)return;
+  const can=me.role==='mj'||ce.ref===me.charId;if(!can)return;
+  if(b.dataset.cb==='dash'){setInit({...I,dash:true});sysLog(`${ce.n} utilise l’action Foncer : déplacement doublé.`)}
+  else if(b.dataset.cb==='end')turn(1)});
+function popMenu(btn,html){return new Promise(res=>{
+  closeSpop();const p=document.createElement('div');p.id='spop';p.setAttribute('role','dialog');p.innerHTML=html;p.style.gridTemplateRows='auto 1fr auto';document.body.appendChild(p);
+  const r=btn.getBoundingClientRect(),W2=p.offsetWidth,H=p.offsetHeight;
+  p.style.left=Math.min(Math.max(8,r.left),innerWidth-W2-8)+'px';let top=r.bottom+4;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-4);p.style.top=top+'px';
+  const done=v=>{p.remove();document.removeEventListener('pointerdown',out,true);res(v)};
+  const out=e=>{if(!p.contains(e.target))done(null)};setTimeout(()=>document.addEventListener('pointerdown',out,true));
+  p.onclick=e=>{const b=e.target.closest('button[data-v]');if(!b||b.disabled)return;done(b.dataset.v)};
+  p.onkeydown=e=>{if(e.key==='Escape')done(null)};
+  p.querySelector('.lst button')?.focus({preventScroll:true});
+})}
+async function pickTarget(btn,title){
+  const mineT=[...S.tokens.values()].find(t=>t.ref&&t.ref===me.charId),list=[];
+  for(const[,t]of S.tokens){if(t.ref&&t.ref===me.charId)continue;
+    const m=t.ref?S.mons.get(t.ref):null,c=t.ref?S.chars.get(t.ref):null;
+    const dist=mineT?Math.max(Math.abs(num(t.x)-num(mineT.x)),Math.abs(num(t.y)-num(mineT.y)))*SQ:null;
+    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c?'pc':'tok',ac:m?num(m.ac):c?num(c.ac):null,dist,down:!!m&&num(m.hp)<=0})}
+  if(!list.length)return false;
+  list.sort((a,b)=>(a.kind==='pc')-(b.kind==='pc')||(a.down-b.down)||(a.dist??99)-(b.dist??99));
+  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : sur qui ?</p>
+    <div class="lst">${list.map((x,i)=>`<button type="button" data-v="${i}">${esc(x.n)}${x.down?' (à terre)':''}<small>${[x.kind==='pc'?'allié':x.kind==='mon'?'ennemi':'pion',x.dist!=null?`à ${fm(x.dist)} m`:''].filter(Boolean).join(' · ')}</small></button>`).join('')}
+    <button type="button" data-v="none">Sans cible<small>lancer les dés seulement</small></button></div>
+    <button type="button" data-v="x" style="justify-self:end">Annuler</button>`);
+  if(v==null||v==='x')return null;if(v==='none')return false;return list[num(v)]||false;
+}
+let lastAtk=null;
+const critF=f=>String(f).replace(/(\d*)d(\d+)/g,(m,n,fc)=>(num(n,1)*2)+'d'+fc);
+async function applyDmg(tg,amt){
+  if(!tg||tg.kind!=='mon'||amt<=0)return;const m=S.mons.get(tg.ref);if(!m)return;
+  const hp=Math.max(0,num(m.hp)-amt);await W(db.doc(`games/${me.code}/mons/${tg.ref}`).update({hp})).catch(()=>{});
+  sysLog(`${tg.n} subit ${amt} dégâts${hp===0?' et tombe ! 💀':'.'}`);
+}
 
 /* ---------- Chat et journal ---------- */
 let lastShown=null,animFrom=Date.now(),animated=new Set();
