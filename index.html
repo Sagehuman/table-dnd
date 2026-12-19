@@ -455,10 +455,10 @@ const SPELL_DB=`0|Amis|BEMO||charme, avantage aux tests de CHA
 1|Amitié avec les animaux|BDR||charme une bête
 1|Armure de mage|EM||CA 13 + DEX pendant 8 heures
 1|Bénédiction|CP|1d4|3 créatures, +1d4 aux attaques et sauvegardes, concentration
-1|Blessure|C|3d10|contact, nécrotique
+1|Blessure|C|3d10|contact, nécrotique|1d10
 1|Bouclier|EM||réaction, +5 CA jusqu’au prochain tour
 1|Bouclier de la foi|CP||+2 CA, concentration
-1|Bras d’Hadar|O|2d6|3 m autour de toi, nécrotique
+1|Bras d’Hadar|O|2d6|3 m autour de toi, nécrotique|1d6
 1|Charme-personne|BDEMO||charme un humanoïde
 1|Châtiment brûlant|P|1d6|action bonus, feu, s’ajoute à ta prochaine attaque d’arme|1d6|w
 1|Châtiment courroucé|P|1d6|action bonus, psychique, effrayé, s’ajoute à ta prochaine attaque d’arme||w
@@ -466,7 +466,7 @@ const SPELL_DB=`0|Amis|BEMO||charme, avantage aux tests de CHA
 1|Châtiment tonitruant|P|2d6|action bonus, tonnerre, repousse, s’ajoute à ta prochaine attaque d’arme||w
 1|Communication avec les animaux|BDR||rituel, 10 minutes
 1|Compréhension des langues|BEMO||rituel, 1 heure
-1|Couleurs dansantes|EM|6d10|cône de 4,5 m, total de PV aveuglés
+1|Couleurs dansantes|EM|6d10|cône de 4,5 m, total de PV aveuglés|2d10
 1|Création ou destruction d’eau|CD||9 m
 1|Déguisement|BEMA||1 heure
 1|Détection de la magie|BCDEMPRA||rituel, 9 m, concentration
@@ -478,10 +478,10 @@ const SPELL_DB=`0|Amis|BEMO||charme, avantage aux tests de CHA
 1|Feuille morte|BEMA||réaction, chute ralentie
 1|Fléau|BC|1d4|3 créatures, -1d4 aux attaques et sauvegardes
 1|Fou rire de Tasha|BM||9 m, à terre et neutralisé
-1|Frappe piégeuse|R|1d6|action bonus, entravé, perforant
+1|Frappe piégeuse|R|1d6|action bonus, entravé, perforant|1d6
 1|Graisse|MA||carré de 3 m, à terre
 1|Grande foulée|BDRMA||+3 m de vitesse, 1 heure
-1|Grêle d’épines|R|1d10|action bonus, perforant autour de la cible
+1|Grêle d’épines|R|1d10|action bonus, perforant autour de la cible|1d10
 1|Baies nourricières|DR||10 baies, 1 PV chacune
 1|Héroïsme|BP||immunité à la peur, PV temporaires
 1|Identification|BMA||rituel, propriétés d’un objet
@@ -489,64 +489,64 @@ const SPELL_DB=`0|Amis|BEMO||charme, avantage aux tests de CHA
 1|Injonction|CP||ordre d’un mot, sauvegarde SAG
 1|Lueurs féeriques|BDA||cube de 6 m, avantage aux attaques
 1|Maléfice|O|1d6|action bonus, nécrotique, concentration
-1|Mains brûlantes|EM|3d6|cône de 4,5 m, feu, sauvegarde DEX
+1|Mains brûlantes|EM|3d6|cône de 4,5 m, feu, sauvegarde DEX|1d6
 1|Marque du chasseur|R|1d6|action bonus, dégâts en plus, concentration
-1|Mot de guérison|BCD|1d4|action bonus, 18 m, soins + modificateur
-1|Murmures dissonants|B|3d6|18 m, psychique, la cible fuit
+1|Mot de guérison|BCD|1d4|action bonus, 18 m, soins + modificateur|1d4
+1|Murmures dissonants|B|3d6|18 m, psychique, la cible fuit|1d6
 1|Nappe de brouillard|DEMR||rayon de 6 m, concentration
-1|Orbe chromatique|EM|3d8|27 m, type de dégâts au choix
-1|Projectile magique|EM|1d4+1|3 projectiles automatiques, force
+1|Orbe chromatique|EM|3d8|27 m, type de dégâts au choix|1d8
+1|Projectile magique|EM|3d4+3|3 projectiles automatiques, force|1d4+1
 1|Protection contre le mal et le bien|CMOP||contact, concentration
 1|Purification de nourriture et d’eau|CDP||rituel
-1|Rayon empoisonné|EM|2d8|18 m, poison, empoisonné
-1|Rayon traçant|C|4d6|36 m, radiant, avantage à la prochaine attaque
+1|Rayon empoisonné|EM|2d8|18 m, poison, empoisonné|1d8
+1|Rayon traçant|C|4d6|36 m, radiant, avantage à la prochaine attaque|1d6
 1|Repli expéditif|EMO||action bonus pour Foncer, concentration
-1|Représailles infernales|O|2d10|réaction, feu
+1|Représailles infernales|O|2d10|réaction, feu|1d10
 1|Sanctuaire|CA||action bonus, protège une créature
 1|Saut|DERMA||saut triplé, 1 minute
 1|Serviteur invisible|BMO||rituel, 1 heure
-1|Simulacre de vie|EMA|1d4+4|PV temporaires
-1|Soins|BCDPRA|1d8|contact, soins + modificateur
-1|Sommeil|BEM|5d8|27 m, total de PV endormis
+1|Simulacre de vie|EMA|1d4+4|PV temporaires|5
+1|Soins|BCDPRA|1d8|contact, soins + modificateur|1d8
+1|Sommeil|BEM|5d8|27 m, total de PV endormis|2d8
 1|Texte illusoire|BMO||rituel, message caché
 1|Trouver un familier|M||rituel, familier
-1|Vague tonnante|BDEM|2d8|cube de 4,5 m, tonnerre, repousse
+1|Vague tonnante|BDEM|2d8|cube de 4,5 m, tonnerre, repousse|1d8
 2|Aide|CPA||+5 PV max à 3 créatures, 8 heures
 2|Amélioration de caractéristique|BCDEA||avantage aux tests d’une caractéristique, concentration
 2|Apaisement des émotions|BC||sphère de 6 m, concentration
 2|Arme magique|PMA||arme +1, concentration
-2|Arme spirituelle|C|1d8|action bonus, force, + modificateur
+2|Arme spirituelle|C|1d8|action bonus, force, + modificateur|1d8/2
 2|Augure|C||rituel, présage
 2|Bourrasque|DEM||ligne de 18 m, repousse, concentration
 2|Cécité/Surdité|BCEM||sauvegarde CON, 1 minute
-2|Chauffer le métal|BDA|2d8|feu, concentration
+2|Chauffer le métal|BDA|2d8|feu, concentration|1d8
 2|Corde enchantée|MA||espace extradimensionnel, 1 heure
 2|Couronne du dément|BEMO||charme, concentration
 2|Déblocage|BEM||ouvre une serrure
 2|Détection des pensées|BEM||concentration
 2|Flamme éternelle|CMA||flamme permanente
-2|Flèche acide de Melf|M|4d4|27 m, acide, plus 2d4 au tour suivant
+2|Flèche acide de Melf|M|4d4|27 m, acide, plus 2d4 au tour suivant|1d4
 2|Flou|EMA||désavantage aux attaques contre toi, concentration
-2|Fracassement|BEMO|3d8|sphère de 3 m, tonnerre
+2|Fracassement|BEMO|3d8|sphère de 3 m, tonnerre|1d8
 2|Image miroir|EMO||3 doubles illusoires
 2|Immobilisation de personne|BCDEMO||paralyse un humanoïde, concentration
 2|Invisibilité|BEMOA||contact, concentration
-2|Lame de feu|D|3d6|action bonus, cimeterre de feu, concentration
+2|Lame de feu|D|3d6|action bonus, cimeterre de feu, concentration|1d6/2
 2|Lévitation|EMA||concentration
 2|Localisation d’objet|BCDMPR||concentration
 2|Messager animal|BDR||rituel
-2|Nuée de dagues|BEMO|4d4|cube de 1,5 m, tranchant, concentration
+2|Nuée de dagues|BEMO|4d4|cube de 1,5 m, tranchant, concentration|2d4
 2|Pas brumeux|EMO||action bonus, téléportation de 9 m
 2|Passage sans trace|DR||+10 en Discrétion, concentration
 2|Patte d’araignée|EMOA||escalade, concentration
 2|Peau d’écorce|DR||CA minimum 16, concentration
-2|Prière de guérison|C|2d8|jusqu’à 6 créatures, soins + modificateur
+2|Prière de guérison|C|2d8|jusqu’à 6 créatures, soins + modificateur|1d8
 2|Protection contre le poison|CDPRA||contact, 1 heure
 2|Rayon affaiblissant|MO||dégâts de FOR réduits de moitié, concentration
-2|Rayon ardent|EM|2d6|3 rayons, feu
+2|Rayon ardent|EM|2d6|3 rayons, feu|2d6
 2|Restauration partielle|BCDPRA||contact, retire maladie ou état
 2|Silence|BCR||sphère de 6 m, rituel, concentration
-2|Sphère de feu|DM|2d6|sphère mobile, feu, concentration
+2|Sphère de feu|DM|2d6|sphère mobile, feu, concentration|1d6
 2|Suggestion|BEMO||concentration
 2|Ténèbres|EMO||sphère de 4,5 m, concentration
 2|Toile d’araignée|EMA||cube de 6 m, entravé, concentration
@@ -555,20 +555,20 @@ const SPELL_DB=`0|Amis|BEMO||charme, avantage aux tests de CHA
 2|Voir l’invisible|BEMA||1 heure
 2|Zone de vérité|BCP||sphère de 4,5 m
 3|Animation des morts|CM||squelette ou zombie
-3|Appel de la foudre|D|3d10|foudre, concentration
+3|Appel de la foudre|D|3d10|foudre, concentration|1d10
 3|Aura de vitalité|P|2d6|action bonus, soins, concentration
-3|Boule de feu|EM|8d6|rayon de 6 m, feu, sauvegarde DEX
+3|Boule de feu|EM|8d6|rayon de 6 m, feu, sauvegarde DEX|1d6
 3|Cercle magique|CMOP||cylindre de 3 m
 3|Clignotement|EMA||1 minute
 3|Communication avec les morts|BC||5 questions
 3|Contresort|EMO||réaction, interrompt un sort
 3|Croissance végétale|BDR||
 3|Dissipation de la magie|BCDEMOPA||met fin aux sorts
-3|Éclair|EM|8d6|ligne de 30 m, foudre, sauvegarde DEX
-3|Esprits gardiens|C|3d8|4,5 m autour de toi, radiant ou nécrotique, concentration
+3|Éclair|EM|8d6|ligne de 30 m, foudre, sauvegarde DEX|1d6
+3|Esprits gardiens|C|3d8|4,5 m autour de toi, radiant ou nécrotique, concentration|1d8
 3|Faim d’Hadar|O|2d6|sphère de 6 m, froid et acide, concentration
 3|Forme gazeuse|EMOA||concentration
-3|Glyphe de garde|BCMA|5d8|piège magique
+3|Glyphe de garde|BCMA|5d8|piège magique|1d8
 3|Hâte|EMA||vitesse doublée, +2 CA, action en plus, concentration
 3|Image majeure|BEMO||illusion complète, concentration
 3|Invocation d’animaux|DR||concentration
@@ -577,7 +577,7 @@ const SPELL_DB=`0|Amis|BEMO||charme, avantage aux tests de CHA
 3|Lever une malédiction|CMOP||contact
 3|Lumière du jour|CDPRE||sphère de 18 m
 3|Malédiction|BCM||contact, concentration
-3|Mot de guérison de groupe|C|1d4|action bonus, jusqu’à 6 créatures
+3|Mot de guérison de groupe|C|1d4|action bonus, jusqu’à 6 créatures|1d4
 3|Motif hypnotique|BEMO||cube de 9 m, charmé, concentration
 3|Nuage puant|BEM||sphère de 6 m, concentration
 3|Petite hutte de Léomund|BM||rituel, abri de 8 heures
@@ -586,60 +586,60 @@ const SPELL_DB=`0|Amis|BEMO||charme, avantage aux tests de CHA
 3|Respiration aquatique|DERMA||rituel, 24 heures
 3|Retour à la vie|CPA||ramène une créature morte depuis moins d’1 minute
 3|Tempête de neige|DEM||cylindre de 12 m, concentration
-3|Toucher du vampire|MO|3d6|nécrotique, soigne de la moitié, concentration
+3|Toucher du vampire|MO|3d6|nécrotique, soigne de la moitié, concentration|1d6
 3|Vol|EMOA||vitesse de vol 18 m, concentration
-4|Assassin imaginaire|M|4d10|psychique, concentration
+4|Assassin imaginaire|M|4d10|psychique, concentration|1d10
 4|Bannissement|CEMOP||sauvegarde CHA, concentration
 4|Bouclier de feu|M|2d8|10 minutes
 4|Compulsion|B||concentration
 4|Confusion|BDEM||sphère de 3 m, concentration
 4|Divination|C||rituel
-4|Flétrissement|DEMO|8d8|nécrotique, sauvegarde CON
+4|Flétrissement|DEMO|8d8|nécrotique, sauvegarde CON|1d8
 4|Gardien de la foi|C||gardien de 3 m, 20 dégâts radiants
 4|Invisibilité supérieure|BEM||concentration
 4|Invocation d’élémentaires mineurs|DM||concentration
 4|Liberté de mouvement|BCDRA||contact, 1 heure
 4|Localisation de créature|BCDMPR||concentration
 4|Métamorphose|BDEM||concentration
-4|Mur de feu|DEM|5d8|feu, concentration
+4|Mur de feu|DEM|5d8|feu, concentration|1d8
 4|Œil magique|MA||concentration
 4|Peau de pierre|DERMA||résistance aux dégâts physiques, concentration
 4|Porte dimensionnelle|BEMO||téléportation de 150 m
 4|Protection contre la mort|CP||8 heures
-4|Tempête de grêle|DEM|2d8+4d6|cylindre de 6 m, contondant et froid
+4|Tempête de grêle|DEM|2d8+4d6|cylindre de 6 m, contondant et froid|1d8
 4|Tentacules noirs d’Evard|M|3d6|carré de 6 m, entravé, concentration
 5|Animation d’objets|BEMA|1d4+4|concentration
 5|Cercle de téléportation|BEM||
-5|Colonne de flamme|C|8d6|cylindre de 3 m, feu et radiant
-5|Cône de froid|EM|8d8|cône de 18 m, froid
+5|Colonne de flamme|C|8d6|cylindre de 3 m, feu et radiant|1d6
+5|Cône de froid|EM|8d8|cône de 18 m, froid|1d8
 5|Contact avec un autre plan|MO||rituel
 5|Dissipation du mal et du bien|CP||concentration
 5|Domination de personne|BEM||concentration
 5|Éveil|BD||8 heures d’incantation
-5|Fléau d’insectes|CDE|4d10|sphère de 6 m, perforant, concentration
+5|Fléau d’insectes|CDE|4d10|sphère de 6 m, perforant, concentration|1d10
 5|Immobilisation de monstre|BEMO||concentration
-5|Main de Bigby|MA|4d8|concentration
+5|Main de Bigby|MA|4d8|concentration|2d8
 5|Mur de force|M||concentration
 5|Mur de pierre|DEMA||concentration
-5|Nuage mortel|EM|5d8|sphère de 6 m, poison, concentration
+5|Nuage mortel|EM|5d8|sphère de 6 m, poison, concentration|1d8
 5|Passe-muraille|M||
 5|Rappel à la vie|BCP||mort depuis moins de 10 jours
 5|Restauration supérieure|BCDA||contact
 5|Scrutation|BCDMO||concentration
-5|Soins de groupe|CD|3d8|jusqu’à 6 créatures, soins + modificateur
+5|Soins de groupe|CD|3d8|jusqu’à 6 créatures, soins + modificateur|1d8
 5|Télékinésie|EM||concentration
 6|Barrière de lames|C|6d10|tranchant, concentration
-6|Cercle de mort|EMO|8d6|sphère de 18 m, nécrotique
+6|Cercle de mort|EMO|8d6|sphère de 18 m, nécrotique|2d6
 6|Chaîne d’éclairs|EM|10d8|4 cibles, foudre
 6|Danse irrésistible d’Otto|BM||concentration
-6|Désintégration|EM|10d6+40|force
+6|Désintégration|EM|10d6+40|force|3d6
 6|Festin des héros|CD||jusqu’à 12 créatures
 6|Globe d’invulnérabilité|EM||concentration
 6|Guérison|CD||70 PV soignés
 6|Rayon de soleil|DEM|6d8|ligne de 18 m, radiant, concentration
 6|Suggestion de groupe|BEMO||jusqu’à 12 créatures
 6|Vision suprême|BCEMO||1 heure
-7|Boule de feu à retardement|EM|12d6|feu, concentration
+7|Boule de feu à retardement|EM|12d6|feu, concentration|1d6
 7|Changement de plan|CDEMO||
 7|Doigt de mort|EMO|7d8+30|nécrotique
 7|Embruns prismatiques|EM|10d6|cône de 18 m
@@ -692,6 +692,8 @@ function syncSpells(c){
   trim(isC,can);trim(isL,lev);
   return ch?arr:null;
 }
+const NOROLL=new Set(['Bénédiction','Fléau','Faveur divine','Maléfice','Marque du chasseur','Bouclier de feu','Animation d’objets']);
+const upOf=x=>findSpell(x.n)?.up||x.up||'';
 const findSpell=n=>{const v=String(n||'').trim().toLowerCase();return v?SPELL_DB.find(x=>x.n.toLowerCase()===v):null};
 const SPELL_ALT={guerrier:'M',roublard:'M'};
 function classSpells(c,cantrip){
@@ -735,14 +737,36 @@ function spellFormula(c,x,lvl){
   const parts=[];let label='';
   const a=x.w!==''&&x.w!=null?(c.attacks||[])[num(x.w)]:null;
   if(a&&String(a.d||'').trim()){parts.push(String(a.d).replace(/\s/g,''));label=a.n}
-  let sd=String(x.d||'').replace(/\s/g,'');const l=num(x.l);
-  if(sd&&x.up&&lvl>l){let k=lvl-l;if(x.n==='Châtiment divin')k=Math.min(k,3);
-    const m=sd.match(/^(\d*)d(\d+)(.*)$/),u=String(x.up).match(/^(\d*)d(\d+)$/);
-    if(m&&u&&m[2]===u[2])sd=(num(m[1],1)+num(u[1],1)*k)+'d'+m[2]+m[3];else for(let i=0;i<k;i++)sd+='+'+x.up}
+  let sd=String(x.d||'').replace(/\s/g,'');const l=num(x.l),up=upOf(x);
+  if(sd&&l===0){const cl=num(c.level,1),tier=1+(cl>=5)+(cl>=11)+(cl>=17),m=sd.match(/^(\d*)d(\d+)(.*)$/);if(m&&tier>1)sd=num(m[1],1)*tier+'d'+m[2]+m[3]}
+  if(sd&&up&&lvl>l){let k=lvl-l,u0=up;if(/\/2$/.test(up)){k=Math.floor(k/2);u0=up.slice(0,-2)}if(x.n==='Châtiment divin')k=Math.min(k,3);
+    const m=sd.match(/^(\d*)d(\d+)([+-]\d+(?![d\d]))?(.*)$/),u=String(u0).match(/^(\d*)d(\d+)([+-]\d+)?$/);
+    if(k>0){if(m&&u&&m[2]===u[2]){const cst=num(m[3])+num(u[3])*k;sd=(num(m[1],1)+num(u[1],1)*k)+'d'+m[2]+(cst?sign(cst):'')+m[4]}else for(let i=0;i<k;i++)sd+='+'+u0}}
+  if(sd&&/\+ modificateur/.test(x.t||'')){const ab=c.spAb||CLS[classKey(c.cls)]?.ab||'wis',m=mod(c[ab]);if(m)sd+=sign(m)}
   if(sd)parts.push(sd);
   return{f:parts.join('+'),weapon:label};
 }
-function slotChoice(i){const el=$('#slv-'+i);return el?num(el.value):0}
+function askLevel(btn,c,x,consume){
+  return new Promise(res=>{
+    closeSpop();const l=num(x.l),sl=c.slots||{},up=upOf(x);
+    const lv=LV.filter(k=>k>=l&&k>0&&num(sl[k]?.m)>0),av=lv.filter(k=>num(sl[k].m)-num(sl[k].u)>0);
+    if(consume){if(!av.length)return res(-1);if(!up||av.length===1)return res(av[0])}
+    else{if(!up||lv.length<=1)return res(lv[0]||l)}
+    const p=document.createElement('div');p.id='spop';p.setAttribute('role','dialog');p.setAttribute('aria-label','Niveau du sort');
+    p.innerHTML=`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(x.n)}</b> : à quel niveau ${consume?'le lancer':'lancer les dés'} ?</p><p class="inf">Plus le niveau est haut, plus le sort est puissant (${esc(up.replace('/2',' tous les 2 niveaux'))} par niveau).</p>
+      <div class="lst">${lv.map(k=>{const left=num(sl[k].m)-num(sl[k].u),F=spellFormula(c,x,k).f;return`<button type="button" data-lv="${k}"${consume&&left<=0?' disabled':''}>Niveau ${k}${k===l?' (normal)':''}<small>${F?esc(F)+' · ':''}${left}/${num(sl[k].m)} emplacement${num(sl[k].m)>1?'s':''} restant${left>1?'s':''}</small></button>`}).join('')}</div>
+      <button type="button" data-lv="x" style="justify-self:end">Annuler</button>`;
+    p.style.gridTemplateRows='auto auto 1fr auto';
+    document.body.appendChild(p);
+    const r=btn.getBoundingClientRect(),W=p.offsetWidth,H=p.offsetHeight;
+    p.style.left=Math.min(Math.max(8,r.left),innerWidth-W-8)+'px';let top=r.bottom+4;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-4);p.style.top=top+'px';
+    const done=v=>{p.remove();document.removeEventListener('pointerdown',out,true);res(v)};
+    const out=e=>{if(!p.contains(e.target))done(null)};setTimeout(()=>document.addEventListener('pointerdown',out,true));
+    p.onclick=e=>{const b=e.target.closest('button[data-lv]');if(!b||b.disabled)return;done(b.dataset.lv==='x'?null:num(b.dataset.lv))};
+    p.onkeydown=e=>{if(e.key==='Escape')done(null)};
+    const f=p.querySelector('.lst button:not([disabled])');if(f)f.focus({preventScroll:true});
+  });
+}
 const PB={8:0,9:1,10:2,11:3,12:4,13:5,14:7,15:9};
 const COLORS=['#8c1a2b','#2e6fd1','#2f9e57','#7b3fc4','#d9822b','#1d8a8a','#b8327a','#555'];
 
@@ -943,7 +967,7 @@ const LISTS={
     <input class="sn" data-l="spells" data-k="d" data-i="${i}" value="${esc(x.d)}" placeholder="Dés de dégâts ou de soins (ex. 3d6)" aria-label="Formule de dés">
     <label class="sn wpn">⚔ Ajouter les dégâts d’une arme<select data-l="spells" data-k="w" data-i="${i}" aria-label="Arme dont les dégâts s’ajoutent au sort"><option value="">Non</option>${(local().attacks||[]).map((a,j)=>`<option value="${j}"${String(x.w??'')===String(j)?' selected':''}>${esc(a.n)} (${esc(a.d)})</option>`).join('')}</select></label>
     <input class="sn" data-l="spells" data-k="t" data-i="${i}" value="${esc(x.t)}" placeholder="Portée, durée, effet…" aria-label="Description courte">
-    <div class="b sn">${num(x.l)?`<select id="slv-${i}" data-sl="${i}" aria-label="Niveau d’emplacement utilisé" title="Niveau d’emplacement utilisé">${LV.filter(l=>l>=num(x.l)&&l<=Math.max(num(x.l),maxSpellLvl(local()))).map(l=>`<option value="${l}">Emplacement niv. ${l}</option>`).join('')}</select>`:''}<button type="button" class="pri" data-cast="${i}">Lancer le sort</button><button type="button" data-sdice="${i}">Jet de dés</button>${x.feat?'':`<button type="button" data-del="spells" data-i="${i}" aria-label="Supprimer">×</button>`}</div></div>`}
+    ${num(x.l)&&upOf(x)?`<p class="sn mut" style="margin:0;font-size:12px">⬆ Plus puissant à plus haut niveau : ${esc(upOf(x).replace('/2',' tous les 2 niveaux'))} par niveau au-dessus du ${num(x.l)}.</p>`:''}${!num(x.l)&&/^\d*d\d+/.test(String(x.d||''))?`<p class="sn mut" style="margin:0;font-size:12px">⬆ Les dés augmentent aux niveaux 5, 11 et 17 du personnage.</p>`:''}<div class="b sn"><button type="button" class="pri" data-cast="${i}">Lancer le sort</button><button type="button" data-sdice="${i}">Jet de dés</button>${x.feat?'':`<button type="button" data-del="spells" data-i="${i}" aria-label="Supprimer">×</button>`}</div></div>`}
 };
 function renderList(name,arr){
   const L=LISTS[name],box=$('#L-'+name);if(!box)return;
@@ -1082,16 +1106,15 @@ function buildSheet(){
     else if(ds.dmg!=null){const a=c.attacks?.[+ds.dmg];if(a)roll(`${c.name} · dégâts : ${a.n}`,a.d)}
     else if(ds.pip){const sl=structuredClone(c.slots||{}),l=ds.pip,m=num(sl[l]?.m);let u=num(sl[l]?.u);u=ds.on==='1'?Math.min(m,u+1):Math.max(0,u-1);sl[l]={m,u};queue({slots:sl});renderSlots({slots:sl})}
     else if(ds.cast!=null){const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l);
-      const wOn=x.w!==''&&x.w!=null&&(c.attacks||[])[num(x.w)];
-      const rollIt=lvl=>{if(!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon} + ${x.n}`,F.f)};
-      if(!l){sysLog(`${c.name} lance ${x.n} (tour de magie).`);rollIt(0);return}
-      const sl=structuredClone(c.slots||{}),want=Math.max(l,slotChoice(ds.cast));let use=0;
-      for(let k=want;k<=9;k++)if(num(sl[k]?.m)-num(sl[k]?.u)>0){use=k;break}
-      if(!use)return toast(`Plus d’emplacement de niveau ${want} ou plus. Un repos long les recharge.`);
-      if(use!==want)toast(`Plus d’emplacement de niveau ${want} : emplacement de niveau ${use} utilisé.`);
-      sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});rollIt(use);
-      sysLog(`${c.name} lance ${x.n} (emplacement de niveau ${use}).`)}
-    else if(ds.sdice!=null){const x=c.spells?.[+ds.sdice];if(!x)return;const F=spellFormula(c,x,Math.max(num(x.l),slotChoice(ds.sdice)));if(!F.f)return toast('Indique d’abord les dés du sort, par exemple 3d6.');roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}`,F.f)}
+      const doRoll=lvl=>{if(NOROLL.has(x.n)&&!(x.w!==''&&x.w!=null))return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
+      if(!l){sysLog(`${c.name} lance ${x.n} (tour de magie).`);doRoll(0);return}
+      askLevel(b,c,x,true).then(use=>{if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
+        const cc=local(),sl=structuredClone(cc.slots||{});if(num(sl[use]?.m)-num(sl[use]?.u)<=0)return toast('Plus d’emplacement de ce niveau.');
+        sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
+        sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}).`);doRoll(use)})}
+    else if(ds.sdice!=null){const x=c.spells?.[+ds.sdice];if(!x)return;const l=num(x.l);
+      const go=lvl=>{if(lvl==null)return;const F=spellFormula(c,x,Math.max(l,lvl));if(!F.f)return toast('Indique d’abord les dés du sort, par exemple 3d6.');roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
+      if(!l)go(0);else askLevel(b,c,x,false).then(go)}
   };
   sheetBuilt=me.charId;
 }
