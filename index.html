@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Table D&amp;D à distance</title>
+<meta name="description" content="Table virtuelle pour jouer à Donjons et Dragons à distance : fiches, dés, carte, initiative et chat partagés.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f4f6,#121015);--panel:light-dark(#fff,#1c1920);--ink:light-dark(#1b1620,#f0ebe6);
+--mut:light-dark(#6a6370,#a69dab);--line:light-dark(#e2dee4,#322c37);--red:#8c1a2b;--redt:light-dark(#8c1a2b,#ee6a7c);
+--gold:#e5a92e;--board:light-dark(#d9d2c6,#2b2531);--gridl:light-dark(rgba(60,40,30,.18),rgba(255,255,255,.08));--field:light-dark(#f7f6f8,#25212a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:16px;width:100%}
+textarea{resize:vertical;min-height:90px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;min-height:36px;font-weight:600}
+button:hover{border-color:var(--redt)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.pri{background:var(--red);border-color:var(--red);color:#fff}
+.pri:hover{background:#a8233a}
+.gold{background:var(--gold);border-color:var(--gold);color:#22160a}
+.mut{color:var(--mut);font-size:13px}
+.hide{display:none!important}
+label{display:block;font-size:13px;color:var(--mut);font-weight:500}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;max-width:90vw;font-weight:500}
+
+/* Accueil */
+#lobby{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#lobby .art{background:var(--red);display:grid;place-items:center;padding:32px;color:#fff;text-align:center}
+#lobby .art svg{width:min(320px,70%);height:auto}
+#lobby .art h1{font-size:clamp(32px,5vw,50px);margin-top:20px}
+#lobby .art p{opacity:.85;max-width:34ch;margin:12px auto 0}
+#lobby .forms{padding:clamp(20px,5vw,56px);display:grid;gap:22px;align-content:center;max-width:520px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:10px}
+.card h2{font-size:20px}
+@media(max-width:760px){#lobby{grid-template-columns:1fr}#lobby .art{padding:28px 16px}#lobby .art svg{width:140px}}
+
+/* Application */
+#app header{background:var(--red);color:#fff;padding:8px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#app header h1{font-size:20px;flex:1}
+#app header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.4);min-height:32px;padding:4px 10px}
+.code{font:700 15px/1 Inter;letter-spacing:.12em;background:rgba(0,0,0,.25);padding:6px 10px;border-radius:6px}
+.badge{background:var(--gold);color:#22160a;border-radius:20px;padding:3px 10px;font-size:13px;font-weight:700}
+#net{font-size:13px;opacity:.9}
+.cols{display:flex;gap:12px;padding:12px;align-items:flex-start}
+.rail{flex:none;width:76px;display:grid;gap:8px;position:sticky;top:12px}
+.rail button{display:grid;justify-items:center;gap:3px;padding:8px 4px;font-size:11px;min-height:60px;line-height:1.2}
+.rail button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.rail svg,.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.drawer{flex:none;width:360px;max-height:calc(100vh - 84px);overflow-y:auto;position:sticky;top:12px}
+#initPane{width:280px}
+#center{flex:1 1 0;container-type:inline-size}
+@container (max-width:600px){.tray{grid-template-columns:minmax(0,1fr)}.last{flex-direction:row}}
+#right{flex:none;width:300px}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px}
+.pane h2{font-size:17px;color:var(--redt)}
+@media(max-width:1250px){.cols{flex-wrap:wrap}#center{flex:1 1 420px}#right{width:100%}}
+@media(max-width:800px){.cols{flex-direction:column;align-items:stretch;padding:8px}
+.rail{width:auto;display:flex;position:sticky;top:0;z-index:20;background:var(--bg);padding:4px 0}
+.rail button{flex:1;min-height:44px;grid-auto-flow:column;gap:6px;font-size:13px;align-items:center}
+.drawer,#initPane,#right{width:auto;max-height:none;position:static}}
+.inil{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ini{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.ini .iv{font:700 20px/1 Cinzel,serif;text-align:center}
+.ini .iv input{text-align:center;padding:4px 2px;font-weight:700}
+.ini.cur{border-color:var(--gold);background:light-dark(#fdf3dc,#3a2e14);box-shadow:inset 4px 0 0 var(--gold)}
+.ini.mon b{color:var(--redt)}
+.ini button{min-height:32px;padding:2px 10px}
+.tok.turn span{box-shadow:0 0 0 3px var(--gold),0 0 16px 4px var(--gold)}
+.inv{display:grid;grid-template-columns:minmax(0,1fr) 58px 70px auto;gap:6px;align-items:center}
+.inv button,.spl button{min-height:34px;padding:4px 10px}
+.money{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.money input{text-align:center;padding:4px}
+.spl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px;align-items:center}
+.spl .sn{grid-column:1/-1}
+.spl .prep{color:var(--ink);gap:4px;font-size:13px}.spl .prep input{width:18px;height:18px}
+.spl .b{display:flex;gap:6px;flex-wrap:wrap}
+.lvh{font:700 14px/1.2 Cinzel,serif;color:var(--redt);margin:6px 0 0}
+.slot{display:grid;grid-template-columns:52px minmax(0,1fr) 44px;gap:8px;align-items:center}
+.pips{display:flex;gap:6px;flex-wrap:wrap}
+.pip{width:26px;height:26px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--redt);background:transparent}
+.pip.on{background:var(--redt)}
+.spst{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.spst b{font:700 20px/1 Cinzel,serif}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-radius:8px 8px 0 0;background:transparent;color:var(--mut)}
+.tabs button[aria-selected=true]{color:var(--redt);box-shadow:inset 0 -3px 0 var(--redt)}
+
+/* Table de jeu */
+.board{position:relative;aspect-ratio:20/12;background-color:var(--board);border-radius:10px;overflow:hidden;touch-action:none;
+background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradient(90deg,var(--gridl) 1px,transparent 1px);background-size:5% calc(100%/12)}
+.tok{position:absolute;width:5%;height:calc(100%/12);display:grid;place-items:center;cursor:grab;user-select:none;touch-action:none}
+.tok span{width:84%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:clamp(9px,1.3vw,14px);border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 4px rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.tok.drag{cursor:grabbing;z-index:5}
+.tok b{position:absolute;top:100%;font-size:11px;white-space:nowrap;background:rgba(0,0,0,.6);color:#fff;padding:0 4px;border-radius:4px;pointer-events:none}
+.terrain{position:absolute;inset:0;display:grid;grid-template-columns:repeat(20,minmax(0,1fr));grid-template-rows:repeat(12,minmax(0,1fr));pointer-events:none}
+.terrain i.w{background:light-dark(#4b414a,#0a080c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.12)}
+.terrain i.o{background:repeating-linear-gradient(45deg,#8d6b44 0 4px,#6f5234 4px 8px);border-radius:28%;margin:10%;box-shadow:0 2px 3px rgba(0,0,0,.35)}
+.board.edit{cursor:crosshair;outline:3px dashed var(--gold);outline-offset:2px}
+.board.edit .tok{pointer-events:none;opacity:.55}
+.edtools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.edtools .on{background:var(--gold);border-color:var(--gold);color:#22160a}
+.die{position:absolute;width:clamp(34px,6%,62px);aspect-ratio:1;display:grid;place-items:center;font:700 clamp(13px,1.7vw,21px)/1 Cinzel,serif;color:#fff;z-index:8;pointer-events:none;filter:drop-shadow(0 5px 4px rgba(0,0,0,.45))}
+.die::before{content:"";position:absolute;inset:0;background:var(--c,#8c1a2b);clip-path:var(--shape);box-shadow:inset 0 0 0 3px rgba(255,255,255,.35)}
+.die span{position:relative;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.die.d4 span{margin-top:35%}
+.die.off{opacity:.4}
+.die.crit::before{background:var(--gold)}.die.crit{color:#22160a}
+@keyframes fall{0%{transform:translateY(-300%) rotate(-420deg) scale(1.6);opacity:0}12%{opacity:1}65%{transform:translateY(10%) rotate(18deg) scale(1)}82%{transform:translateY(-8%) rotate(-6deg)}100%{transform:none}}
+.die.roll{animation:fall .9s cubic-bezier(.3,.7,.4,1) both}
+.die.out,.dtot.out{transition:opacity .6s;opacity:0}
+.dtot{position:absolute;z-index:9;background:rgba(20,10,15,.78);color:#fff;padding:3px 10px;border-radius:8px;font-weight:700;font-size:14px;pointer-events:none;white-space:nowrap}
+.dtot.crit{background:var(--gold);color:#22160a}
+@media(prefers-reduced-motion:reduce){.die.roll{animation:none}}
+.tray{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px;align-items:stretch}
+@media(max-width:560px){.tray{grid-template-columns:1fr}}
+.dice{display:flex;flex-wrap:wrap;gap:6px}
+.dice button{min-width:52px;font-family:Cinzel,serif}
+.last{background:var(--red);color:#fff;border-radius:12px;padding:10px;display:grid;place-items:center;text-align:center;align-content:center}
+.last strong{font:700 46px/1 Cinzel,serif}
+.last.crit strong{color:var(--gold)}
+.last small{opacity:.85;font-size:13px}
+@keyframes pop{0%{transform:scale(.6) rotate(-20deg);opacity:0}100%{transform:none;opacity:1}}
+.last strong.pop{animation:pop .35s ease-out}
+@media(prefers-reduced-motion:reduce){.last strong.pop{animation:none}}
+
+/* Fiche */
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.abil{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ab{border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;display:grid;gap:4px}
+.ab button{padding:2px 4px;min-height:30px}
+.ab .m{font:700 22px/1 Cinzel,serif}
+.ab input{text-align:center;padding:2px}
+.ab .sv{display:flex;align-items:center;gap:4px;justify-content:center;font-size:12px;color:var(--mut)}
+.ab .sv input{width:auto}
+.skills{display:grid;gap:2px}
+.sk{display:grid;grid-template-columns:24px minmax(0,1fr) 40px;align-items:center;gap:6px}
+.sk input{width:18px;height:18px}
+.sk button{text-align:start;border:0;background:transparent;padding:2px 4px;min-height:30px;font-weight:500}
+.sk button:hover{color:var(--redt)}
+.sk em{font-style:normal;text-align:end;font-weight:700}
+.atk{display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.atk .r1,.atk .r3{display:flex;gap:6px;align-items:center}
+.atk .r1 input{flex:1;font-weight:600}
+.atk .r1 button{flex:none;min-height:40px;width:40px;padding:0}
+.atk .r2{display:flex;gap:10px;flex-wrap:wrap}
+.atk .r2 label{display:flex;gap:6px;align-items:center;font-size:13px}
+.atk .r2 input{width:76px;padding:4px 6px;color:var(--ink)}
+.atk .r2 input[data-k=d]{width:110px}
+.atk .r3 button{flex:1;min-height:40px}
+.hpbar{height:8px;border-radius:6px;background:var(--line);overflow:hidden}
+.hpbar i{display:block;height:100%;background:#2f9e57}
+.hpbar i.low{background:#d9822b}.hpbar i.crit{background:#c8283e}
+.pc{border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;gap:6px}
+.pc h3{font-size:16px}
+.pc .row button{padding:2px 10px;min-height:32px}
+.pc input.amt{width:64px}
+.stat{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+.stat b{color:var(--ink)}
+
+/* Chat */
+#log{height:min(60vh,520px);overflow-y:auto;display:grid;align-content:start;gap:6px;padding-right:4px}
+.msg{border-radius:10px;padding:6px 10px;background:var(--field)}
+.msg .w{font-weight:700;font-size:13px}
+.msg .t{overflow-wrap:anywhere}
+.msg.roll{border-left:4px solid var(--red)}
+.msg.roll .tot{font:700 20px/1 Cinzel,serif;float:right;margin-left:8px}
+.msg.crit{border-left-color:var(--gold)}
+.msg.crit .tot{color:var(--gold)}
+.msg.fail .tot{color:#c8283e}
+.msg.sys{background:transparent;border:1px dashed var(--line)}
+.msg.secret{opacity:.75;border-left-style:dashed}
+.chatf{display:flex;gap:6px}.chatf input{flex:1}.chatf button{flex:none}
+.vocal{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px;border-radius:10px;background:var(--field)}
+.vocal a{color:var(--redt);font-weight:700}
+</style>
+</head>
+<body>
+
+<section id="lobby">
+  <div class="art">
+    <div>
+      <svg viewBox="0 0 200 220" aria-hidden="true">
+        <g fill="none" stroke="#e5a92e" stroke-width="4" stroke-linejoin="round">
+          <polygon points="100,8 188,58 188,162 100,212 12,162 12,58" fill="rgba(0,0,0,.18)"/>
+          <polygon points="100,52 152,140 48,140" fill="rgba(229,169,46,.14)"/>
+          <path d="M100,8 100,52 M188,58 152,140 M12,58 48,140 M100,212 152,140 M100,212 48,140 M12,58 100,52 188,58 M12,162 48,140 M188,162 152,140"/>
+        </g>
+        <text x="100" y="122" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="40" fill="#fff">20</text>
+      </svg>
+      <h1>Table D&amp;D à distance</h1>
+      <p>Fiches, dés, carte et chat partagés en direct entre le MJ et ses joueurs.</p>
+    </div>
+  </div>
+  <div class="forms">
+    <div>
+      <label for="pname">Ton nom (ou pseudo)</label>
+      <input id="pname" maxlength="30" placeholder="Ex. : Nico" autocomplete="nickname">
+    </div>
+    <form class="card" id="fCreate">
+      <h2>Je suis le MJ</h2>
+      <label for="gname">Nom de la campagne</label>
+      <input id="gname" maxlength="50" placeholder="La Mine perdue de Phancreux">
+      <button class="pri" type="submit">Créer une partie</button>
+    </form>
+    <form class="card" id="fJoin">
+      <h2>Je suis joueur</h2>
+      <label for="gcode">Code de la partie (donné par le MJ). Le MJ peut aussi revenir ici avec son nom.</label>
+      <input id="gcode" maxlength="8" placeholder="Ex. : K7PQ2" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.1em">
+      <button class="pri" type="submit">Rejoindre</button>
+    </form>
+    <p class="mut" id="lobbyMsg">Connexion à la base de données…</p>
+  </div>
+</section>
+
+<section id="app" class="hide">
+  <header>
+    <h1 id="hName">Partie</h1>
+    <span class="badge" id="hRole">MJ</span>
+    <span>Code : <span class="code" id="hCode">-----</span></span>
+    <button id="bCopy" type="button">Copier le code</button>
+    <span id="net"></span>
+    <button id="bQuit" type="button">Quitter</button>
+  </header>
+  <div class="cols">
+    <nav class="rail" id="rail" aria-label="Volets"></nav>
+    <aside id="initPane" class="pane drawer hide" aria-label="Initiative"></aside>
+    <aside id="left" class="pane drawer"></aside>
+    <main id="center" class="pane">
+      <div class="row" style="justify-content:space-between">
+        <h2>Table de jeu</h2>
+        <div class="row" id="boardTools"></div>
+      </div>
+      <div class="edtools hide" id="edTools"></div>
+      <div class="board" id="board" aria-label="Carte quadrillée, faites glisser les pions"></div>
+      <div class="tray">
+        <div style="display:grid;gap:8px">
+          <h2>Lancer de dés</h2>
+          <div class="dice" id="dice"></div>
+          <div class="grid4" style="grid-template-columns:70px 80px minmax(0,1fr)">
+            <div><label for="dN">Nombre</label><input id="dN" type="number" min="1" max="20" value="1"></div>
+            <div><label for="dMod">Bonus</label><input id="dMod" type="number" value="0"></div>
+            <div><label for="dAdv">Mode (d20)</label><select id="dAdv"><option value="">Normal</option><option value="adv">Avantage</option><option value="dis">Désavantage</option></select></div>
+          </div>
+          <div class="row">
+            <input id="dExpr" placeholder="Formule libre, ex. 2d6+3" style="flex:1 1 140px">
+            <button id="bExpr" type="button">Lancer</button>
+            <label id="secretWrap" class="row hide" style="color:var(--ink)"><input id="dSecret" type="checkbox" style="width:auto"> Jet caché</label>
+          </div>
+        </div>
+        <div class="last" id="last"><small>Dernier jet</small><strong>–</strong><small id="lastTxt">Personne n’a encore lancé</small></div>
+      </div>
+    </main>
+    <aside id="right" class="pane">
+      <h2>Chat et journal</h2>
+      <div class="vocal" id="vocal"></div>
+      <div id="log" aria-live="polite"></div>
+      <form class="chatf" id="fChat">
+        <input id="chatIn" maxlength="400" placeholder="Écrire un message…" autocomplete="off">
+        <button class="pri" type="submit">Envoyer</button>
+      </form>
+    </aside>
+  </div>
+</section>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* =====================================================================
+   CONFIGURATION FIREBASE : remplace les valeurs ci-dessous par celles
+   que Firebase te donne (Paramètres du projet > Tes applications).
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBHNFboWDgQ5k6Eh2S7bu7by9b0UEMk4uA",
+  authDomain: "table-dnd-6329c.firebaseapp.com",
+  projectId: "table-dnd-6329c",
+  storageBucket: "table-dnd-6329c.firebasestorage.app",
+  messagingSenderId: "21819518584",
+  appId: "1:21819518584:web:1865e9060de9b06c08478d"
+};
+</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(v,d=0)=>{const n=parseInt(v,10);return Number.isFinite(n)?n:d};
+const sign=n=>(n>=0?'+':'')+n;
+const mod=s=>Math.floor((num(s,10)-10)/2);
+const prof=l=>2+Math.floor((Math.max(1,num(l,1))-1)/4);
+let toastT;
+const toast=t=>{let e=$('.toast');if(!e){e=document.createElement('div');e.className='toast';document.body.append(e)}e.textContent=t;clearTimeout(toastT);toastT=setTimeout(()=>e.remove(),4000)};
+
+const AB=[['str','FOR','Force'],['dex','DEX','Dextérité'],['con','CON','Constitution'],['int','INT','Intelligence'],['wis','SAG','Sagesse'],['cha','CHA','Charisme']];
+const ABN=Object.fromEntries(AB.map(a=>[a[0],a[2]]));
+const SK=[['acro','Acrobaties','dex'],['arca','Arcanes','int'],['athl','Athlétisme','str'],['disc','Discrétion','dex'],['dres','Dressage','wis'],['esca','Escamotage','dex'],['hist','Histoire','int'],['inti','Intimidation','cha'],['inve','Investigation','int'],['mede','Médecine','wis'],['natu','Nature','int'],['perc','Perception','wis'],['pers','Persuasion','cha'],['pspi','Perspicacité','wis'],['reli','Religion','int'],['repr','Représentation','cha'],['surv','Survie','wis'],['trom','Tromperie','cha']];
+const COLORS=['#8c1a2b','#2e6fd1','#2f9e57','#7b3fc4','#d9822b','#1d8a8a','#b8327a','#555'];
+
+/* ---------- Base de données : celle de la plateforme, sinon une base locale de test ---------- */
+function localDB(){
+  const store=new Map(),subs=new Set(),parent=p=>p.split('/').slice(0,-1).join('/');
+  const fire=()=>setTimeout(()=>subs.forEach(f=>f()));
+  const ds=p=>({id:p.split('/').pop(),exists:store.has(p),data:()=>store.get(p),metadata:{fromCache:false,hasPendingWrites:false}});
+  const docRef=p=>({id:p.split('/').pop(),path:p,
+    get:async()=>ds(p),
+    set:async d=>{store.set(p,JSON.parse(JSON.stringify(d)));fire()},
+    update:async d=>{if(!store.has(p))throw{code:'invalid_argument'};const o=structuredClone(store.get(p));const m=(a,b)=>{for(const k in b){if(b[k]&&typeof b[k]=='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]=='object')m(a[k],b[k]);else a[k]=b[k]}};m(o,JSON.parse(JSON.stringify(d)));store.set(p,o);fire()},
+    delete:async()=>{store.delete(p);fire()},
+    onSnapshot(n){const f=()=>n(ds(p));subs.add(f);setTimeout(f);return()=>subs.delete(f)},
+    collection:c=>colRef(p+'/'+c)});
+  const query=(c,o={})=>{
+    const qs=()=>{let d=[...store.keys()].filter(k=>parent(k)===c).map(ds);
+      if(o.o){const[f,dir]=o.o;d.sort((a,b)=>((a.data()[f]??0)-(b.data()[f]??0))*(dir=='desc'?-1:1))}
+      if(o.l)d=d.slice(0,o.l);return{docs:d,size:d.length,empty:!d.length,metadata:{fromCache:false}}};
+    return{orderBy:(f,dir='asc')=>query(c,{...o,o:[f,dir]}),limit:n=>query(c,{...o,l:n}),where:()=>query(c,o),
+      get:async()=>qs(),onSnapshot(n){const f=()=>n(qs());subs.add(f);setTimeout(f);return()=>subs.delete(f)}}};
+  const colRef=c=>({...query(c),path:c,doc:id=>docRef(c+'/'+(id||Math.random().toString(36).slice(2,12))),add:async d=>{const r=docRef(c+'/'+Math.random().toString(36).slice(2,12));await r.set(d);return r}});
+  return{doc:docRef,collection:colRef,local:true};
+}
+
+let db=null,uid=null,me=null,unsubs=[],readOnly=false;
+const S={game:null,chars:new Map(),tokens:new Map(),mons:new Map(),log:[]};
+try{me=JSON.parse(localStorage.getItem('jdr-me')||'null')}catch(e){}
+const saveMe=()=>{try{localStorage.setItem('jdr-me',JSON.stringify(me))}catch(e){}};
+try{$('#pname').value=me?.name||''}catch(e){}
+
+async function W(p){
+  try{return await p}catch(e){
+    const c=e?.code;
+    if(c==='permission-denied'){readOnly=true;toast("Enregistrement refusé par Firebase : vérifie les règles de sécurité (voir le guide).")}
+    else if(c==='invalid_argument'||c==='invalid-argument')toast("Donnée refusée, réessaie.");
+    else if(c==='quota_exceeded'||c==='resource-exhausted')toast("La base est pleine : le MJ doit vider le journal.");
+    else toast("Enregistrement impossible pour le moment, réessaie.");
+    throw e;
+  }
+}
+
+/* ---------- Dés ---------- */
+const d=n=>1+Math.floor(Math.random()*n);
+function rollExpr(expr,adv=''){
+  const s=String(expr).replace(/\s+/g,'').toLowerCase().replace(/^\+/,'');
+  if(!/^([+-]?(\d*d\d+|\d+))+$/.test(s))return null;
+  let total=0,parts=[],nat=null,dCount=0,dice=[];
+  for(const t of s.match(/[+-]?(\d*d\d+|\d+)/g)){
+    const neg=t[0]==='-',b=t.replace(/^[+-]/,'');
+    if(b.includes('d')){
+      let[c,f]=b.split('d');c=Math.min(num(c,1)||1,50);f=Math.min(num(f,6),1000);
+      const rs=[];
+      for(let i=0;i<c;i++){
+        if(f===20&&c===1&&adv){const a=d(20),b2=d(20),k=adv==='adv'?Math.max(a,b2):Math.min(a,b2);rs.push(k);dice.push({f:20,v:a,off:a!==k},{f:20,v:b2,off:a===k});parts.push(`d20 [${a}, ${b2}] → ${k}`);nat=k}
+        else{const v=d(f);rs.push(v);dice.push({f,v})}
+      }
+      if(!(f===20&&c===1&&adv))parts.push(`${c}d${f} [${rs.join(', ')}]`);
+      if(f===20&&c===1)nat=rs[0];
+      dCount+=c;
+      const sum=rs.reduce((a,b)=>a+b,0);total+=neg?-sum:sum;
+    }else{total+=neg?-num(b):num(b);parts.push((neg?'−':'+')+b)}
+  }
+  if(!dCount)return null;
+  return{total,detail:parts.join(' '),nat,dice:dice.slice(0,20)};
+}
+async function roll(label,expr,adv=''){
+  const r=rollExpr(expr,adv);
+  if(!r){toast('Formule de dés invalide (ex. : 1d20+5, 2d6+3)');return null}
+  const secret=me.role==='mj'&&$('#dSecret').checked;
+  const advTxt=adv==='adv'?' (avantage)':adv==='dis'?' (désavantage)':'';
+  const e={ts:Date.now(),who:me.name,role:me.role,kind:'roll',label:label+advTxt,expr,detail:r.detail,total:r.total,nat:r.nat,dice:r.dice,secret};
+  await W(db.collection(`games/${me.code}/log`).add(e)).catch(()=>{});
+  return r;
+}
+const d20=(label,bonus)=>roll(label,'1d20'+(bonus?sign(bonus):''),$('#dAdv').value);
+$('#dice').innerHTML=[4,6,8,10,12,20,100].map(f=>`<button type="button" data-f="${f}">d${f}</button>`).join('');
+$('#dice').addEventListener('click',e=>{
+  const f=e.target.closest('button')?.dataset.f;if(!f)return;
+  const n=Math.max(1,num($('#dN').value,1)),m=num($('#dMod').value);
+  roll(`${n}d${f}`,`${n}d${f}${m?sign(m):''}`,f==20&&n==1?$('#dAdv').value:'');
+});
+const exprGo=()=>{const v=$('#dExpr').value.trim();if(v)roll(v,v,$('#dAdv').value)};
+$('#bExpr').onclick=exprGo;
+$('#dExpr').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();exprGo()}});
+
+/* ---------- Accueil ---------- */
+const CODE='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode=()=>Array.from({length:5},()=>CODE[Math.floor(Math.random()*CODE.length)]).join('');
+const pname=()=>{const n=$('#pname').value.trim();if(!n){toast('Indique ton nom d’abord.');$('#pname').focus()}return n};
+$('#fCreate').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db)return toast('Connexion en cours…');
+  const name=pname();if(!name)return;
+  const code=newCode(),gname=$('#gname').value.trim()||'Nouvelle campagne';
+  try{await W(db.doc(`games/${code}`).set({name:gname,gm:name,createdAt:Date.now(),discord:''}))}catch(x){return}
+  me={name,code,role:'mj'};saveMe();enter();
+});
+$('#fJoin').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db)return toast('Connexion en cours…');
+  const name=pname();if(!name)return;
+  const code=$('#gcode').value.trim().toUpperCase();
+  if(!code)return toast('Entre le code de la partie.');
+  const g=await db.doc(`games/${code}`).get().catch(()=>null);
+  if(!g?.exists)return toast('Aucune partie avec ce code. Vérifie auprès du MJ.');
+  const isGm=(g.data().gm||'').toLowerCase()===name.toLowerCase();
+  me={name,code,role:isGm?'mj':'pj'};saveMe();enter();if(isGm)toast('Tu retrouves ta partie en tant que MJ.');
+});
+$('#bQuit').onclick=()=>{unsubs.forEach(u=>u());unsubs=[];me=null;saveMe();$('#app').classList.add('hide');$('#lobby').classList.remove('hide')};
+$('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(me.code);toast('Code copié : '+me.code)}catch(e){toast('Code de la partie : '+me.code)}};
+
+/* ---------- Entrée dans la partie ---------- */
+function enter(){
+  unsubs.forEach(u=>u());unsubs=[];
+  Object.assign(S,{game:null,chars:new Map(),tokens:new Map(),mons:new Map(),log:[]});
+  sheetBuilt=null;editing=false;mapEdit=null;animFrom=Date.now()-2000;animated.clear();
+  $('#board').querySelectorAll('.die,.dtot').forEach(x=>x.remove());
+  $('#lobby').classList.add('hide');$('#app').classList.remove('hide');
+  $('#hCode').textContent=me.code;
+  $('#hRole').textContent=me.role==='mj'?'MJ':'Joueur · '+me.name;
+  $('#secretWrap').classList.toggle('hide',me.role!=='mj');
+  $('#net').textContent='Chargement…';
+  const timer=setTimeout(()=>{$('#net').textContent='Données injoignables pour l’instant'},10000);
+  const ok=()=>{clearTimeout(timer);$('#net').textContent=db.local?'Mode test (rien n’est partagé)':''};
+  const err=()=>{clearTimeout(timer);$('#net').textContent='Connexion perdue : recharge la page'};
+  const g=`games/${me.code}`;
+  unsubs.push(db.doc(g).onSnapshot(s=>{if(!s.metadata.fromCache)ok();S.game=s.exists?s.data():null;renderGame()},err));
+  unsubs.push(db.collection(g+'/chars').onSnapshot(s=>{S.chars=new Map(s.docs.map(x=>[x.id,x.data()]));if(!s.metadata.fromCache)ensureChar();renderLeft();renderInit()},err));
+  unsubs.push(db.collection(g+'/tokens').onSnapshot(s=>{S.tokens=new Map(s.docs.map(x=>[x.id,x.data()]));renderBoard()},err));
+  unsubs.push(db.collection(g+'/log').orderBy('ts','desc').limit(80).onSnapshot(s=>{S.log=s.docs.map(x=>x.data()).reverse();renderLog()},err));
+  if(me.role==='mj'){
+    unsubs.push(db.collection(g+'/mons').onSnapshot(s=>{S.mons=new Map(s.docs.map(x=>[x.id,x.data()]));renderLeft();renderInit()},err));
+    loadNotes();
+  }
+  prevCur=null;renderRail();renderLeft();renderBoard();renderTools();
+}
+
+function renderGame(){
+  const G=S.game;
+  $('#hName').textContent=G?.name||'Partie';
+  renderTerrain();renderInit();renderBoard();
+  const I=ini0();if(I.cur!==prevCur){const e=I.list.find(x=>x.id===I.cur);if(prevCur!==null&&e&&me.role==='pj'&&e.ref===me.charId)toast('C’est ton tour !');prevCur=I.cur}
+  const link=G?.discord||'';
+  const safe=/^https:\/\//i.test(link);
+  $('#vocal').innerHTML=(safe?`<span>Vocal :</span> <a href="${esc(link)}" target="_blank" rel="noopener">Rejoindre le salon vocal</a>`:`<span class="mut">Vocal : ${me.role==='mj'?'colle le lien d’invitation de ton salon Discord ci-dessous.':'le MJ n’a pas encore ajouté de lien de salon vocal.'}</span>`)
+    +(me.role==='mj'?`<div class="row" style="width:100%"><input id="discIn" placeholder="https://discord.gg/…" value="${esc(link)}" style="flex:1"><button type="button" id="discOk">OK</button></div>`:'');
+  if(me.role==='mj')$('#discOk').onclick=()=>{const v=$('#discIn').value.trim();if(v&&!/^https:\/\//i.test(v))return toast('Le lien doit commencer par https://');W(db.doc(`games/${me.code}`).update({discord:v})).catch(()=>{})};
+}
+
+/* ---------- Fiche de personnage ---------- */
+function blankChar(owner){
+  return{owner,name:owner,race:'',cls:'',level:1,hp:10,hpMax:10,ac:10,speed:9,str:10,dex:10,con:10,int:10,wis:10,cha:10,
+    saves:{},skills:{},attacks:[{n:'Épée longue',b:'+4',d:'1d8+2'}],inv:[{n:'Sac à dos',q:1,w:2.5},{n:'Rations (1 jour)',q:5,w:1},{n:'Corde de chanvre (15 m)',q:1,w:5}],money:{po:15},spAb:'int',slots:{},spells:[],notes:'',color:COLORS[Math.floor(Math.random()*COLORS.length)],ts:Date.now()};
+}
+let creating=false;
+async function ensureChar(){
+  if(me.role!=='pj'||creating)return;
+  if(me.charId&&S.chars.has(me.charId))return;
+  const mine=[...S.chars].find(([,c])=>c.owner===me.name);
+  if(mine){me.charId=mine[0];saveMe();renderLeft();return}
+  creating=true;
+  try{const r=await W(db.collection(`games/${me.code}/chars`).add(blankChar(me.name)));me.charId=r.id;saveMe();
+    await W(db.collection(`games/${me.code}/log`).add({ts:Date.now(),who:me.name,kind:'sys',label:'',total:0,detail:`${me.name} rejoint la partie.`}));
+  }catch(e){}
+  creating=false;
+}
+
+let sheetBuilt=null,pend={},pendT,sheetTab='fiche';
+const myChar=()=>S.chars.get(me.charId);
+function queue(patch){Object.assign(pend,patch);clearTimeout(pendT);pendT=setTimeout(flush,500)}
+let flushing=false;
+async function flush(){
+  if(flushing){pendT=setTimeout(flush,300);return}
+  const p=pend;pend={};if(!Object.keys(p).length||!me.charId)return;
+  flushing=true;
+  await W(db.doc(`games/${me.code}/chars/${me.charId}`).update(p)).catch(()=>{});
+  flushing=false;
+}
+function local(){ /* fiche avec les modifs non encore enregistrées */
+  const c=structuredClone(myChar()||{});
+  for(const[k,v]of Object.entries(pend)){if(k==='saves'||k==='skills')c[k]={...(c[k]||{}),...v};else c[k]=v}
+  return c;
+}
+const LV=[0,1,2,3,4,5,6,7,8,9];
+const LISTS={
+  attacks:{blank:{n:'Nouvelle attaque',b:'+0',d:'1d6'},empty:'Aucune attaque.',row:(a,i)=>`<div class="atk">
+    <div class="r1"><input data-l="attacks" data-k="n" data-i="${i}" value="${esc(a.n)}" aria-label="Nom de l’attaque"><button type="button" data-del="attacks" data-i="${i}" title="Supprimer l’attaque" aria-label="Supprimer l’attaque">×</button></div>
+    <div class="r2"><label>Toucher<input data-l="attacks" data-k="b" data-i="${i}" value="${esc(a.b)}" placeholder="+5"></label><label>Dégâts<input data-l="attacks" data-k="d" data-i="${i}" value="${esc(a.d)}" placeholder="1d8+3"></label></div>
+    <div class="r3"><button type="button" data-hit="${i}" class="pri">⚔ Attaque</button><button type="button" data-dmg="${i}">Jet de dégâts</button></div></div>`},
+  inv:{blank:{n:'Nouvel objet',q:1,w:0},empty:'Ton sac est vide.',row:(o,i)=>`<div class="inv">
+    <input data-l="inv" data-k="n" data-i="${i}" value="${esc(o.n)}" aria-label="Objet">
+    <input data-l="inv" data-k="q" data-i="${i}" type="number" min="0" value="${num(o.q,1)}" aria-label="Quantité" title="Quantité">
+    <input data-l="inv" data-k="w" data-i="${i}" type="number" min="0" step="0.1" value="${Number(o.w)||0}" aria-label="Poids unitaire en kg" title="Poids unitaire (kg)">
+    <button type="button" data-del="inv" data-i="${i}" aria-label="Supprimer">×</button></div>`},
+  spells:{blank:{n:'Nouveau sort',l:1,p:true,d:'',t:''},empty:'Aucun sort. Ajoute ceux de ton personnage.',row:(x,i)=>`<div class="spl">
+    <input class="sn" data-l="spells" data-k="n" data-i="${i}" value="${esc(x.n)}" aria-label="Nom du sort" style="font-weight:600">
+    <select data-l="spells" data-k="l" data-i="${i}" aria-label="Niveau du sort">${LV.map(l=>`<option value="${l}"${num(x.l)===l?' selected':''}>${l?'Niveau '+l:'Tour de magie'}</option>`).join('')}</select>
+    <label class="row prep"><input type="checkbox" data-l="spells" data-k="p" data-i="${i}"${x.p?' checked':''}> Préparé</label>
+    <input class="sn" data-l="spells" data-k="d" data-i="${i}" value="${esc(x.d)}" placeholder="Dés de dégâts ou de soins (ex. 3d6)" aria-label="Formule de dés">
+    <input class="sn" data-l="spells" data-k="t" data-i="${i}" value="${esc(x.t)}" placeholder="Portée, durée, effet…" aria-label="Description courte">
+    <div class="b sn"><button type="button" class="pri" data-cast="${i}">Lancer le sort</button><button type="button" data-sdice="${i}">Jet de dés</button><button type="button" data-del="spells" data-i="${i}" aria-label="Supprimer">×</button></div></div>`}
+};
+function renderList(name,arr){
+  const L=LISTS[name],box=$('#L-'+name);if(!box)return;
+  if(!arr.length){box.innerHTML=`<p class="mut">${L.empty}</p>`;return}
+  if(name!=='spells'){box.innerHTML=arr.map(L.row).join('');return}
+  const ord=arr.map((_,i)=>i).sort((a,b)=>num(arr[a].l)-num(arr[b].l)||a-b);let h='',cur=-1;
+  for(const i of ord){const l=num(arr[i].l);if(l!==cur){cur=l;h+=`<h3 class="lvh">${l?'Sorts de niveau '+l:'Tours de magie'}</h3>`}h+=L.row(arr[i],i)}
+  box.innerHTML=h;
+}
+function renderSlots(c){
+  const sl=c.slots||{};let h='';
+  for(let l=1;l<=9;l++){const m=num(sl[l]?.m),u=Math.min(m,num(sl[l]?.u));if(!m)continue;
+    h+=`<div class="slot"><span>Niv. ${l}</span><div class="pips">${Array.from({length:m},(_,k)=>`<button type="button" class="pip${k<m-u?' on':''}" data-pip="${l}" data-on="${k<m-u?1:0}" aria-label="Emplacement de niveau ${l} ${k<m-u?'disponible':'utilisé'}"></button>`).join('')}</div><span class="mut">${m-u}/${m}</span></div>`}
+  $('#slots').innerHTML=h||'<p class="mut">Aucun emplacement : indique-les dans « Configurer les emplacements ».</p>';
+}
+function buildSheet(){
+  const L=$('#left');
+  L.innerHTML=`
+  <div class="tabs" role="tablist">${[['fiche','Fiche'],['inv','Inventaire'],['spl','Livre de sorts']].map(([k,n])=>`<button type="button" role="tab" data-st="${k}" aria-selected="${sheetTab===k}">${n}</button>`).join('')}</div>
+  <section id="tab-fiche" style="display:grid;gap:12px">
+  <div class="row" style="justify-content:space-between"><h2>Fiche de personnage</h2><span class="mut" id="profTxt"></span></div>
+  <div class="grid2">
+    <div><label for="f-name">Nom du personnage</label><input id="f-name" data-f="name" maxlength="40"></div>
+    <div><label for="f-race">Espèce (race)</label><input id="f-race" data-f="race" maxlength="30" placeholder="Elfe, Nain…"></div>
+    <div><label for="f-cls">Classe</label><input id="f-cls" data-f="cls" maxlength="30" placeholder="Guerrier, Magicien…"></div>
+    <div><label for="f-level">Niveau</label><input id="f-level" data-f="level" type="number" min="1" max="20"></div>
+  </div>
+  <div class="grid4">
+    <div><label for="f-hp">PV</label><input id="f-hp" data-f="hp" type="number"></div>
+    <div><label for="f-hpMax">PV max</label><input id="f-hpMax" data-f="hpMax" type="number" min="1"></div>
+    <div><label for="f-ac">CA</label><input id="f-ac" data-f="ac" type="number"></div>
+    <div><label for="f-speed">Vitesse (m)</label><input id="f-speed" data-f="speed" type="number"></div>
+  </div>
+  <div class="hpbar"><i id="myHp"></i></div>
+  <div class="row"><button type="button" id="bInit" class="gold">Initiative <span id="initB"></span></button><button type="button" id="bTok">Placer mon pion</button><button type="button" id="bRest">Repos long</button></div>
+  <div class="abil">${AB.map(([k,s,n])=>`<div class="ab">
+    <button type="button" data-ck="${k}" title="Jet de ${n}">${s}</button>
+    <div class="m" id="m-${k}">+0</div>
+    <input id="f-${k}" data-f="${k}" type="number" min="1" max="30" aria-label="Valeur de ${n}">
+    <div class="sv"><input type="checkbox" id="sv-${k}" data-s="${k}" aria-label="Maîtrise du jet de sauvegarde de ${n}"><button type="button" data-sv="${k}" style="border:0;background:none;min-height:24px;padding:0 2px;font-size:12px">Sauv. <span id="svb-${k}"></span></button></div>
+  </div>`).join('')}</div>
+  <p class="mut" style="margin:-4px 0 0">Clique sur une caractéristique, une sauvegarde ou une compétence pour lancer le d20. Coche pour la maîtrise.</p>
+  <details><summary style="cursor:pointer;font-weight:600">Compétences</summary>
+  <div class="skills" style="margin-top:6px">${SK.map(([k,n,a])=>`<div class="sk"><input type="checkbox" data-k="${k}" aria-label="Maîtrise ${n}"><button type="button" data-sk="${k}">${n} <span class="mut">(${AB.find(x=>x[0]==a)[1]})</span></button><em id="skb-${k}"></em></div>`).join('')}</div></details>
+  <h2>Actions</h2>
+  <p class="mut" style="margin:0">Écris le nom, le bonus pour toucher et les dés de dégâts, puis utilise les boutons pour lancer.</p>
+  <div id="L-attacks" style="display:grid;gap:6px"></div>
+  <button type="button" data-add="attacks">+ Ajouter une attaque</button>
+  </section>
+  <section id="tab-inv" style="display:grid;gap:12px">
+    <h2>Bourse</h2>
+    <div class="money">${[['pc','PC','pièces de cuivre'],['pa','PA','pièces d’argent'],['pe','PE','pièces d’électrum'],['po','PO','pièces d’or'],['pp','PP','pièces de platine']].map(([k,s,n])=>`<div><label for="mo-${k}" title="${n}">${s}</label><input id="mo-${k}" data-m="${k}" type="number" min="0" aria-label="${n}"></div>`).join('')}</div>
+    <div class="row" style="justify-content:space-between"><h2>Objets</h2><span class="mut" id="wTxt"></span></div>
+    <div class="inv mut" style="font-size:12px"><span>Objet</span><span>Qté</span><span>Poids (kg)</span><span></span></div>
+    <div id="L-inv" style="display:grid;gap:6px"></div>
+    <button type="button" data-add="inv">+ Ajouter un objet</button>
+    <div><label for="f-notes">Notes (quêtes, PNJ, indices…)</label><textarea id="f-notes" data-f="notes" maxlength="5000"></textarea></div>
+  </section>
+  <section id="tab-spl" style="display:grid;gap:12px">
+    <h2>Livre de sorts</h2>
+    <div><label for="f-spAb">Caractéristique d’incantation</label><select id="f-spAb" data-f="spAb"><option value="int">Intelligence (magicien, artificier)</option><option value="wis">Sagesse (clerc, druide, rôdeur)</option><option value="cha">Charisme (barde, ensorceleur, occultiste, paladin)</option></select></div>
+    <div class="spst"><span>DD des sorts <b id="spDC"></b></span><span>Attaque <b id="spAtk"></b></span><button type="button" id="bSpAtk">Jet d’attaque de sort</button></div>
+    <div class="row" style="justify-content:space-between"><h2>Emplacements</h2><span class="mut">Clique pour utiliser ou récupérer</span></div>
+    <div id="slots" style="display:grid;gap:6px"></div>
+    <details><summary style="cursor:pointer;font-weight:600">Configurer les emplacements</summary>
+      <div class="sgrid" style="margin-top:6px">${LV.slice(1).map(l=>`<div><label for="sm-${l}">Niveau ${l}</label><input id="sm-${l}" data-sm="${l}" type="number" min="0" max="9"></div>`).join('')}</div></details>
+    <h2>Sorts</h2>
+    <div id="L-spells" style="display:grid;gap:6px"></div>
+    <button type="button" data-add="spells">+ Ajouter un sort</button>
+  </section>`;
+  showTab();
+  L.oninput=e=>{
+    const t=e.target,c=local();
+    if(t.dataset.f){const v=t.type==='number'?num(t.value):t.value;queue({[t.dataset.f]:v});refreshDerived()}
+    else if(t.dataset.s){queue({saves:{...(pend.saves||{}),[t.dataset.s]:t.checked}});refreshDerived()}
+    else if(t.dataset.k&&!t.dataset.l){queue({skills:{...(pend.skills||{}),[t.dataset.k]:t.checked}});refreshDerived()}
+    else if(t.dataset.l){const arr=structuredClone(c[t.dataset.l]||[]),i=+t.dataset.i;if(!arr[i])return;
+      arr[i][t.dataset.k]=t.type==='checkbox'?t.checked:t.type==='number'?(t.step?Number(t.value)||0:num(t.value)):t.dataset.k==='l'?num(t.value):t.value;
+      queue({[t.dataset.l]:arr});refreshDerived();
+      if(t.tagName==='SELECT'){flush();renderList(t.dataset.l,arr)}}
+    else if(t.dataset.m){queue({money:{...(c.money||{}),[t.dataset.m]:Math.max(0,num(t.value))}})}
+    else if(t.dataset.sm){const sl=structuredClone(c.slots||{}),l=t.dataset.sm;sl[l]={m:Math.max(0,Math.min(9,num(t.value))),u:num(sl[l]?.u)};queue({slots:sl});renderSlots({slots:sl})}
+  };
+  L.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    const c=local(),pb=prof(c.level),ds=b.dataset;
+    if(ds.st){sheetTab=ds.st;showTab()}
+    else if(ds.ck){d20(`${c.name} · ${ABN[ds.ck]}`,mod(c[ds.ck]))}
+    else if(ds.sv){d20(`${c.name} · sauvegarde ${ABN[ds.sv]}`,mod(c[ds.sv])+(c.saves?.[ds.sv]?pb:0))}
+    else if(ds.sk){const s=SK.find(x=>x[0]==ds.sk);d20(`${c.name} · ${s[1]}`,mod(c[s[2]])+(c.skills?.[s[0]]?pb:0))}
+    else if(b.id==='bInit')myInit();
+    else if(b.id==='bTok')placeToken();
+    else if(b.id==='bRest'){const sl=structuredClone(c.slots||{});for(const l in sl)sl[l].u=0;queue({hp:num(c.hpMax),slots:sl});flush();sysLog(`${c.name} prend un repos long : PV et emplacements de sorts récupérés.`);setTimeout(fillSheet)}
+    else if(b.id==='bSpAtk'){const ab=c.spAb||'int';d20(`${c.name} · attaque de sort`,pb+mod(c[ab]))}
+    else if(ds.add){const arr=structuredClone(c[ds.add]||[]);arr.push({...LISTS[ds.add].blank});queue({[ds.add]:arr});flush();renderList(ds.add,arr);refreshDerived()}
+    else if(ds.del){const arr=structuredClone(c[ds.del]||[]);arr.splice(+ds.i,1);queue({[ds.del]:arr});flush();renderList(ds.del,arr);refreshDerived()}
+    else if(ds.hit!=null){const a=c.attacks?.[+ds.hit];if(a)d20(`${c.name} · attaque : ${a.n}`,num(String(a.b).replace(/\s/g,'')))}
+    else if(ds.dmg!=null){const a=c.attacks?.[+ds.dmg];if(a)roll(`${c.name} · dégâts : ${a.n}`,a.d)}
+    else if(ds.pip){const sl=structuredClone(c.slots||{}),l=ds.pip,m=num(sl[l]?.m);let u=num(sl[l]?.u);u=ds.on==='1'?Math.min(m,u+1):Math.max(0,u-1);sl[l]={m,u};queue({slots:sl});renderSlots({slots:sl})}
+    else if(ds.cast!=null){const x=c.spells?.[+ds.cast];if(!x)return;const l=num(x.l);
+      if(!l){sysLog(`${c.name} lance ${x.n} (tour de magie).`);return}
+      const sl=structuredClone(c.slots||{});let use=0;
+      for(let k=l;k<=9;k++)if(num(sl[k]?.m)-num(sl[k]?.u)>0){use=k;break}
+      if(!use)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
+      sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
+      sysLog(`${c.name} lance ${x.n} (emplacement de niveau ${use}).`)}
+    else if(ds.sdice!=null){const x=c.spells?.[+ds.sdice];if(!x)return;if(!String(x.d||'').trim())return toast('Indique d’abord les dés du sort, par exemple 3d6.');roll(`${c.name} · ${x.n}`,x.d)}
+  };
+  sheetBuilt=me.charId;
+}
+function showTab(){for(const k of['fiche','inv','spl']){const el=$('#tab-'+k);if(el)el.classList.toggle('hide',sheetTab!==k)}
+  $('#left').querySelectorAll('[data-st]').forEach(b=>b.setAttribute('aria-selected',b.dataset.st===sheetTab));$('#left').scrollTop=0}
+function refreshDerived(){
+  const c=local(),pb=prof(c.level);
+  $('#profTxt').textContent=`Bonus de maîtrise ${sign(pb)}`;
+  for(const[k]of AB){$('#m-'+k).textContent=sign(mod(c[k]));$('#svb-'+k).textContent=sign(mod(c[k])+(c.saves?.[k]?pb:0))}
+  for(const[k,,a]of SK)$('#skb-'+k).textContent=sign(mod(c[a])+(c.skills?.[k]?pb:0));
+  $('#initB').textContent=sign(mod(c.dex));
+  hpBar($('#myHp'),c.hp,c.hpMax);
+  const sm=mod(c[c.spAb||'int']);$('#spDC').textContent=8+pb+sm;$('#spAtk').textContent=sign(pb+sm);
+  const w=(c.inv||[]).reduce((t,o)=>t+num(o.q,1)*(Number(o.w)||0),0),cap=num(c.str,10)*7.5;
+  $('#wTxt').textContent=`Poids porté ${Math.round(w*10)/10} kg / ${cap} kg`;$('#wTxt').style.color=w>cap?'var(--redt)':'';
+}
+function hpBar(el,hp,max){const p=Math.max(0,Math.min(100,num(hp)/Math.max(1,num(max,1))*100));el.style.width=p+'%';el.className=p<=25?'crit':p<=50?'low':''}
+function fillSheet(){
+  const c=local(),act=document.activeElement,L=$('#left');
+  for(const el of L.querySelectorAll('[data-f]'))if(el!==act&&!(el.dataset.f in pend)){const v=c[el.dataset.f]??(el.dataset.f==='spAb'?'int':'');if(el.value!=String(v))el.value=v}
+  for(const el of L.querySelectorAll('[data-s]'))el.checked=!!c.saves?.[el.dataset.s];
+  for(const el of L.querySelectorAll('[data-k]:not([data-l])'))el.checked=!!c.skills?.[el.dataset.k];
+  for(const el of L.querySelectorAll('[data-m]'))if(el!==act&&!pend.money)el.value=num(c.money?.[el.dataset.m]);
+  for(const el of L.querySelectorAll('[data-sm]'))if(el!==act&&!pend.slots)el.value=num(c.slots?.[el.dataset.sm]?.m);
+  for(const n in LISTS)if(!$('#L-'+n)?.contains(act)&&!pend[n])renderList(n,c[n]||[]);
+  if(!pend.slots)renderSlots(c);
+  refreshDerived();
+}
+
+/* ---------- Initiative ---------- */
+const INIT0={list:[],cur:'',round:0};
+let prevCur=null;
+const ini0=()=>{const i=S.game?.init;return i&&Array.isArray(i.list)?i:INIT0};
+const sortInit=l=>l.sort((a,b)=>num(b.v)-num(a.v)||num(b.b)-num(a.b));
+const rid=()=>Math.random().toString(36).slice(2,10);
+const setInit=o=>W(db.doc(`games/${me.code}`).update({init:{list:o.list,cur:o.cur||'',round:num(o.round)}})).catch(()=>{});
+const sysLog=t=>W(db.collection(`games/${me.code}/log`).add({ts:Date.now(),who:me.name,kind:'sys',label:'',total:0,detail:t})).catch(()=>{});
+function renderInit(){
+  const P=$('#initPane');if(!me||P.classList.contains('hide'))return;
+  const a=document.activeElement;if(P.contains(a)&&a.tagName==='INPUT')return;
+  const I=ini0(),mj=me.role==='mj';
+  const rows=I.list.map(e=>{const c=S.chars.get(e.ref),h=c||(mj&&S.mons.get(e.ref));
+    return`<li class="ini${e.id===I.cur?' cur':''}${e.kind==='mon'?' mon':''}">
+      <span class="iv">${mj?`<input type="number" data-iv="${esc(e.id)}" value="${num(e.v)}" aria-label="Initiative de ${esc(e.n)}">`:num(e.v)}</span>
+      <div><b>${esc(e.n)}</b>${e.id===I.cur?' <span class="mut">· à son tour</span>':''}${h?`<div class="hpbar" style="margin-top:4px"><i data-hp="${num(h.hp)}" data-max="${num(h.hpMax)}"></i></div><span class="mut">${num(h.hp)} / ${num(h.hpMax)} PV</span>`:''}</div>
+      ${mj?`<button type="button" data-irm="${esc(e.id)}" aria-label="Retirer ${esc(e.n)}">×</button>`:''}</li>`}).join('');
+  P.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Initiative</h2>${I.round?`<span class="badge">Round ${num(I.round)}</span>`:''}</div>
+  ${I.list.length?`<ol class="inil">${rows}</ol>`:`<p class="mut">Pas de combat en cours.${mj?' Lance l’initiative de tout le monde pour commencer.':' Le MJ lancera le combat, ou lance ta propre initiative.'}</p>`}
+  ${mj?`<div class="row"><button type="button" data-ia="prev" style="flex:1" aria-label="Tour précédent">◀ Retour</button><button type="button" class="pri" data-ia="next" style="flex:1.6">Suivant ▶</button></div>
+    <button type="button" class="gold" data-ia="all">Lancer l’initiative de tout le monde</button>
+    <form class="row" id="fIni"><input id="iniN" placeholder="Ajouter : nom" maxlength="30" style="flex:1 1 100px"><input id="iniV" type="number" placeholder="Init." style="width:70px" aria-label="Valeur d’initiative"><button type="submit">+</button></form>
+    <button type="button" data-ia="end">Fin du combat</button>`
+  :`<button type="button" class="gold" data-ia="me">Lancer mon initiative</button>`}`;
+  P.querySelectorAll('[data-hp]').forEach(i=>hpBar(i,i.dataset.hp,i.dataset.max));
+}
+async function myInit(){
+  const c=local();if(!me.charId)return;
+  const r=await roll(`${c.name} · initiative`,'1d20'+(mod(c.dex)?sign(mod(c.dex)):''),$('#dAdv').value);if(!r)return;
+  const g=await db.doc(`games/${me.code}`).get().catch(()=>null);
+  const I=(g?.exists&&g.data().init&&Array.isArray(g.data().init.list))?g.data().init:INIT0;
+  const list=I.list.filter(e=>e.ref!==me.charId).map(e=>({...e}));
+  list.push({id:me.charId,n:c.name||me.name,v:r.total,b:mod(c.dex),ref:me.charId,kind:'pc'});
+  setInit({...I,list:sortInit(list)});
+}
+function turn(dir){
+  const I=ini0();if(!I.list.length)return;
+  let i=I.list.findIndex(e=>e.id===I.cur),r=Math.max(1,num(I.round));
+  if(i<0){i=0;r=1}else if(dir>0){i++;if(i>=I.list.length){i=0;r++}}else{i--;if(i<0){i=I.list.length-1;r=Math.max(1,r-1)}}
+  setInit({...I,cur:I.list[i].id,round:r});sysLog(`Round ${r} : au tour de ${I.list[i].n}.`);
+}
+$('#initPane').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const ds=b.dataset,I=ini0();
+  if(ds.ia==='next')turn(1);
+  else if(ds.ia==='prev')turn(-1);
+  else if(ds.ia==='me')myInit();
+  else if(ds.ia==='end'){setInit(INIT0);sysLog('Fin du combat.')}
+  else if(ds.ia==='all'){
+    const list=[...[...S.chars].map(([id,c])=>({id:rid(),n:c.name,b:mod(c.dex),ref:id,kind:'pc'})),...[...S.mons].map(([id,m])=>({id:rid(),n:m.name,b:num(m.init),ref:id,kind:'mon'}))];
+    if(!list.length)return toast('Personne à classer pour l’instant.');
+    list.forEach(x=>x.v=d(20)+x.b);sortInit(list);
+    setInit({list,cur:list[0].id,round:1});
+    sysLog('Ordre d’initiative : '+list.map((x,i)=>`${i+1}. ${x.n} (${x.v})`).join(' · ')+`. Round 1 : au tour de ${list[0].n}.`);
+  }
+  else if(ds.irm){const i=I.list.findIndex(x=>x.id===ds.irm);if(i<0)return;const list=I.list.filter(x=>x.id!==ds.irm);
+    let cur=I.cur;if(cur===ds.irm)cur=list.length?list[i%list.length].id:'';setInit({...I,list,cur})}
+});
+$('#initPane').addEventListener('change',e=>{const id=e.target.dataset.iv;if(!id)return;const I=ini0();
+  const list=I.list.map(x=>x.id===id?{...x,v:num(e.target.value)}:{...x});setInit({...I,list:sortInit(list)});e.target.blur()});
+$('#initPane').addEventListener('submit',e=>{e.preventDefault();const n=$('#iniN').value.trim();if(!n)return toast('Donne un nom.');const I=ini0();
+  const list=[...I.list.map(x=>({...x})),{id:rid(),n,v:num($('#iniV').value,d(20)),b:0,ref:'',kind:'mon'}];setInit({...I,list:sortInit(list)});$('#iniN').value='';$('#iniV').value=''});
+
+/* ---------- Barre latérale ---------- */
+const ICON={init:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 18 3h3v3l-3.5 8.5M5 14l4 4M7 17l-3 3M3 19l2 2"/></svg>',
+  pc:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
+  mj:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M4 18 3 8l5 4 4-7 4 7 5-4-1 10"/></svg>'};
+let panes={init:false,side:true};
+try{Object.assign(panes,JSON.parse(localStorage.getItem('jdr-panes')||'{}'))}catch(e){}
+function renderRail(){
+  const it=[['init','Initiative',ICON.init],['side',me.role==='mj'?'Outils MJ':'Personnage',me.role==='mj'?ICON.mj:ICON.pc]];
+  $('#rail').innerHTML=it.map(([k,n,ic])=>`<button type="button" data-pane="${k}" aria-pressed="${!!panes[k]}">${ic}<span>${n}</span></button>`).join('');
+  $('#initPane').classList.toggle('hide',!panes.init);$('#left').classList.toggle('hide',!panes.side);
+  renderInit();
+}
+$('#rail').addEventListener('click',e=>{const b=e.target.closest('[data-pane]');if(!b)return;const k=b.dataset.pane;
+  panes[k]=!panes[k];if(panes[k]&&innerWidth<1600)for(const o in panes)if(o!==k)panes[o]=false;
+  try{localStorage.setItem('jdr-panes',JSON.stringify(panes))}catch(x){}renderRail()});
+
+/* ---------- Panneau du MJ ---------- */
+let mjTab='pcs',open=new Set(),notes='',notesT;
+function renderLeft(){
+  if(!me)return;
+  if(me.role==='pj'){
+    if(!myChar()){$('#left').innerHTML='<h2>Fiche de personnage</h2><p class="mut">Création de ta fiche…</p>';sheetBuilt=null;return}
+    if(sheetBuilt!==me.charId)buildSheet();
+    fillSheet();return;
+  }
+  const L=$('#left');
+  if(L.contains(document.activeElement)&&document.activeElement.tagName!=='BUTTON')return;
+  const pcs=[...S.chars].sort((a,b)=>(a[1].ts||0)-(b[1].ts||0)),mons=[...S.mons].sort((a,b)=>(a[1].ts||0)-(b[1].ts||0));
+  L.innerHTML=`<div class="tabs" role="tablist">
+    ${[['pcs',`Personnages (${pcs.length})`],['mons',`Monstres (${mons.length})`],['notes','Notes']].map(([k,n])=>`<button type="button" role="tab" data-tab="${k}" aria-selected="${mjTab===k}">${n}</button>`).join('')}</div>
+  <div id="mjBody"></div>`;
+  const B=$('#mjBody');
+  if(mjTab==='pcs'){
+    B.innerHTML=(pcs.length?pcs.map(([id,c])=>{const pb=prof(c.level);return`<div class="pc">
+      <div class="row" style="justify-content:space-between"><h3>${esc(c.name)}</h3><span class="mut">${esc(c.owner)}</span></div>
+      <div class="stat"><span>${esc([c.race,c.cls].filter(Boolean).join(' '))||'—'} niv. <b>${num(c.level,1)}</b></span><span>CA <b>${num(c.ac)}</b></span><span>Perception passive <b>${10+mod(c.wis)+(c.skills?.perc?pb:0)}</b></span></div>
+      <div class="row"><span>PV <b>${num(c.hp)}</b> / ${num(c.hpMax)}</span></div>
+      <div class="hpbar"><i data-hp="${num(c.hp)}" data-max="${num(c.hpMax)}"></i></div>
+      <div class="row"><input class="amt" type="number" min="1" value="1" id="amt-${esc(id)}" aria-label="Montant"><button type="button" data-dmgpc="${esc(id)}">Dégâts</button><button type="button" data-healpc="${esc(id)}">Soins</button><button type="button" data-open="${esc(id)}">${open.has(id)?'Masquer':'Détails'}</button></div>
+      ${open.has(id)?`<div class="stat">${AB.map(([k,s])=>`<span>${s} <b>${num(c[k],10)}</b> (${sign(mod(c[k]))})</span>`).join('')}</div>
+        <div class="mut">Attaques : ${(c.attacks||[]).map(a=>esc(`${a.n} ${a.b} (${a.d})`)).join(' · ')||'aucune'}</div>
+        <div class="mut">Inventaire : ${(c.inv||[]).map(o=>esc(`${o.n}${num(o.q,1)>1?' ×'+num(o.q,1):''}`)).join(', ')||'vide'}${c.money?.po?` · ${num(c.money.po)} po`:''}</div>
+        <div class="mut">Sorts : ${(c.spells||[]).map(x=>esc(x.n)).join(', ')||'aucun'}</div>
+        ${c.notes?`<div class="mut" style="white-space:pre-wrap">${esc(c.notes)}</div>`:''}`:''}
+    </div>`}).join(''):`<p class="mut">Aucun joueur pour l’instant. Donne-leur le code <b>${esc(me.code)}</b> : leur fiche apparaîtra ici dès qu’ils rejoindront.</p>`)
+    ;
+    B.querySelectorAll('[data-hp]').forEach(i=>hpBar(i,i.dataset.hp,i.dataset.max));
+  }else if(mjTab==='mons'){
+    B.innerHTML=`<form id="fMon" class="grid4" style="grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));align-items:end">
+      <div><label for="mN">Nom</label><input id="mN" placeholder="Gobelin" maxlength="30"></div>
+      <div><label for="mHp">PV</label><input id="mHp" type="number" value="7"></div>
+      <div><label for="mAc">CA</label><input id="mAc" type="number" value="15"></div>
+      <div><label for="mIn">Init.</label><input id="mIn" type="number" value="2"></div>
+      <button class="pri" type="submit" style="grid-column:1/-1">Ajouter le monstre</button></form>`+
+    (mons.length?mons.map(([id,m])=>`<div class="pc">
+      <div class="row" style="justify-content:space-between"><h3>${esc(m.name)}</h3><span class="stat">CA <b>${num(m.ac)}</b> · Init. <b>${sign(num(m.init))}</b></span></div>
+      <div class="row"><span>PV <b>${num(m.hp)}</b> / ${num(m.hpMax)}</span></div>
+      <div class="hpbar"><i data-hp="${num(m.hp)}" data-max="${num(m.hpMax)}"></i></div>
+      <div class="row"><input class="amt" type="number" min="1" value="1" id="amt-${esc(id)}" aria-label="Montant"><button type="button" data-dmgm="${esc(id)}">Dégâts</button><button type="button" data-healm="${esc(id)}">Soins</button><button type="button" data-tokm="${esc(id)}">Pion</button><button type="button" data-delm="${esc(id)}" aria-label="Retirer">×</button></div>
+    </div>`).join(''):'<p class="mut">Ajoute les monstres de la rencontre pour suivre leurs PV et leur initiative.</p>');
+    B.querySelectorAll('[data-hp]').forEach(i=>hpBar(i,i.dataset.hp,i.dataset.max));
+    $('#fMon').onsubmit=e=>{e.preventDefault();const hp=Math.max(1,num($('#mHp').value,1));
+      W(db.collection(`games/${me.code}/mons`).add({name:$('#mN').value.trim()||'Monstre',hp,hpMax:hp,ac:num($('#mAc').value,10),init:num($('#mIn').value),ts:Date.now()})).catch(()=>{});
+      $('#mN').value='';};
+  }else{
+    B.innerHTML=`<label for="mjNotes">Tes notes de MJ ${uid?'(visibles par toi seul)':'(gardées sur cet appareil)'}</label><textarea id="mjNotes" style="min-height:300px" placeholder="Intrigue, PNJ, secrets, trésors…"></textarea>`;
+    $('#mjNotes').value=notes;
+    $('#mjNotes').oninput=e=>{notes=e.target.value;clearTimeout(notesT);notesT=setTimeout(saveNotes,700)};
+  }
+}
+$('#left').addEventListener('click',async e=>{
+  if(me?.role!=='mj')return;
+  const b=e.target.closest('button');if(!b)return;
+  const ds=b.dataset,G=`games/${me.code}`;
+  const amt=id=>Math.max(0,num($('#amt-'+CSS.escape(id))?.value,1));
+  if(ds.tab){mjTab=ds.tab;renderLeft()}
+  else if(ds.open){open.has(ds.open)?open.delete(ds.open):open.add(ds.open);renderLeft()}
+  else if(ds.dmgpc||ds.healpc){const id=ds.dmgpc||ds.healpc,c=S.chars.get(id);if(!c)return;const a=amt(id);
+    const hp=ds.dmgpc?Math.max(0,num(c.hp)-a):Math.min(num(c.hpMax),num(c.hp)+a);
+    await W(db.doc(`${G}/chars/${id}`).update({hp})).catch(()=>{});
+    W(db.collection(G+'/log').add({ts:Date.now(),who:me.name,kind:'sys',label:'',total:0,detail:`${c.name} ${ds.dmgpc?'subit '+a+' dégâts':'récupère '+a+' PV'} (${hp}/${num(c.hpMax)} PV).`})).catch(()=>{})}
+  else if(ds.dmgm||ds.healm){const id=ds.dmgm||ds.healm,m=S.mons.get(id);if(!m)return;const a=amt(id);
+    const hp=ds.dmgm?Math.max(0,num(m.hp)-a):Math.min(num(m.hpMax),num(m.hp)+a);W(db.doc(`${G}/mons/${id}`).update({hp})).catch(()=>{})}
+  else if(ds.delm){W(db.doc(`${G}/mons/${ds.delm}`).delete()).catch(()=>{})}
+  else if(ds.tokm){const m=S.mons.get(ds.tokm);if(m)addToken(m.name,'#333',ds.tokm)}
+});
+async function loadNotes(){
+  try{if(uid){const s=await db.doc(`data/users/${uid}/mjnotes/${me.code}`).get();notes=s.exists?(s.data().text||''):''}else notes=localStorage.getItem('jdr-notes-'+me.code)||''}catch(e){}
+  if(mjTab==='notes'&&document.activeElement?.id!=='mjNotes')renderLeft();
+}
+async function saveNotes(){
+  try{if(uid)await db.doc(`data/users/${uid}/mjnotes/${me.code}`).set({text:notes,ts:Date.now()});else localStorage.setItem('jdr-notes-'+me.code,notes)}catch(e){toast('Notes non enregistrées.')}
+}
+
+/* ---------- Carte et pions ---------- */
+const COLS=20,ROWS=12;
+function renderTools(){
+  $('#board').classList.toggle('edit',editing);
+  $('#edTools').classList.toggle('hide',!editing);
+  if(editing){
+    $('#edTools').innerHTML=`<span class="mut">Peins sur la carte :</span>${[['w','Mur'],['o','Obstacle'],['.','Gomme']].map(([k,n])=>`<button type="button" data-tool="${k}" class="${tool===k?'on':''}">${n}</button>`).join('')}<button type="button" id="bMapClear">Tout effacer</button>`;
+    $('#edTools').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+      if(b.dataset.tool){tool=b.dataset.tool;renderTools()}
+      else if(b.id==='bMapClear'){if(b.dataset.ok){mapEdit='.'.repeat(COLS*ROWS);renderTerrain();saveMap();b.textContent='Tout effacer';delete b.dataset.ok}else{b.dataset.ok=1;b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){b.textContent='Tout effacer';delete b.dataset.ok}},3000)}}};
+  }
+  $('#boardTools').innerHTML=me.role==='mj'
+    ?(editing?`<button type="button" class="pri" id="bEdit">Terminer l’édition</button>`:`<button type="button" class="gold" id="bEdit">Éditer la carte</button><input id="tokN" placeholder="Nom du pion" maxlength="20" style="width:140px"><button type="button" id="bTokAdd">Ajouter un pion</button><button type="button" id="bClearLog">Vider le journal</button>`)
+    :`<span class="mut">Fais glisser ton pion sur la carte</span>`;
+  if(me.role==='mj'){
+    $('#bEdit').onclick=async()=>{if(editing){editing=false;await flushMap();mapEdit=null}else{editing=true;mapEdit=mapStr()}renderTools();renderTerrain()};
+    if(editing)return;
+    $('#bTokAdd').onclick=()=>{const n=$('#tokN').value.trim();if(!n)return toast('Donne un nom au pion.');addToken(n,COLORS[S.tokens.size%COLORS.length]);$('#tokN').value=''};
+    $('#bClearLog').onclick=async()=>{const s=await db.collection(`games/${me.code}/log`).get().catch(()=>null);if(!s)return;for(const x of s.docs)await db.collection(`games/${me.code}/log`).doc(x.id).delete().catch(()=>{});toast('Journal vidé.')};
+  }
+}
+let editing=false,mapEdit=null,tool='w',painting=false,mapSaving=null;
+function mapStr(){const m=mapEdit??S.game?.map??'';return typeof m==='string'&&m.length===COLS*ROWS?m:'.'.repeat(COLS*ROWS)}
+function renderTerrain(){
+  let T=$('#board .terrain');
+  if(!T){T=document.createElement('div');T.className='terrain';T.innerHTML='<i></i>'.repeat(COLS*ROWS);$('#board').prepend(T)}
+  const m=mapStr();[...T.children].forEach((c,i)=>{const k=m[i]==='w'?'w':m[i]==='o'?'o':'';if(c.className!==k)c.className=k});
+}
+const blocked=(x,y)=>/[wo]/.test(mapStr()[y*COLS+x]||'');
+function cellAt(e){const r=$('#board').getBoundingClientRect();return{x:Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-r.left)/r.width*COLS))),y:Math.max(0,Math.min(ROWS-1,Math.floor((e.clientY-r.top)/r.height*ROWS)))}}
+function paintAt(e){const{x,y}=cellAt(e),i=y*COLS+x,m=mapStr();if(m[i]===tool)return;mapEdit=m.slice(0,i)+tool+m.slice(i+1);renderTerrain()}
+async function saveMap(){const m=mapEdit;if(!m)return;mapSaving=W(db.doc(`games/${me.code}`).update({map:m})).catch(()=>{});await mapSaving}
+async function flushMap(){if(mapSaving)await mapSaving;if(mapEdit&&mapEdit!==S.game?.map)await saveMap()}
+function freeCell(){for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(!blocked(x,y)&&![...S.tokens.values()].some(t=>t.x===x&&t.y===y))return{x,y};return{x:0,y:0}}
+function addToken(label,color,ref=''){const{x,y}=freeCell();W(db.collection(`games/${me.code}/tokens`).add({label,color,x,y,owner:me.name,ref,ts:Date.now()})).catch(()=>{})}
+function placeToken(){
+  const c=local();
+  const has=[...S.tokens.values()].some(t=>t.ref===me.charId);
+  if(has)return toast('Ton pion est déjà sur la carte.');
+  addToken(c.name||me.name,c.color||COLORS[0],me.charId);
+}
+const ini=s=>String(s||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+let dragging=null;
+function renderBoard(){
+  const B=$('#board');
+  for(const el of B.querySelectorAll('.tok'))if(!S.tokens.has(el.dataset.id))el.remove();
+  for(const[id,t]of S.tokens){
+    let el=B.querySelector(`[data-id="${CSS.escape(id)}"]`);
+    if(!el){el=document.createElement('div');el.className='tok';el.dataset.id=id;el.innerHTML='<span></span><b></b>';B.append(el)}
+    el.querySelector('span').textContent=ini(t.label);el.querySelector('span').style.background=/^#[0-9a-f]{3,6}$/i.test(t.color)?t.color:'#555';
+    el.querySelector('b').textContent=t.label;el.title=t.label+(me.role==='mj'?' (double-clic pour retirer)':'');
+    {const I=ini0(),cr=I.list.find(x=>x.id===I.cur)?.ref;el.classList.toggle('turn',!!cr&&t.ref===cr)}
+    if(dragging?.id!==id){el.style.left=(num(t.x)*100/COLS)+'%';el.style.top=(num(t.y)*100/ROWS)+'%'}
+  }
+}
+const canMove=t=>me.role==='mj'||t.owner===me.name||t.ref===me.charId;
+$('#board').addEventListener('pointerdown',e=>{
+  if(editing){painting=true;$('#board').setPointerCapture(e.pointerId);paintAt(e);return}
+  const el=e.target.closest('.tok');if(!el)return;
+  const t=S.tokens.get(el.dataset.id);if(!t)return;
+  if(!canMove(t))return toast('Seul le MJ peut déplacer ce pion.');
+  dragging={id:el.dataset.id,el};el.classList.add('drag');el.setPointerCapture(e.pointerId);
+});
+$('#board').addEventListener('pointermove',e=>{
+  if(painting){paintAt(e);return}
+  if(!dragging)return;const r=$('#board').getBoundingClientRect();
+  const x=Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-r.left)/r.width*COLS))),y=Math.max(0,Math.min(ROWS-1,Math.floor((e.clientY-r.top)/r.height*ROWS)));
+  dragging.x=x;dragging.y=y;dragging.el.style.left=(x*100/COLS)+'%';dragging.el.style.top=(y*100/ROWS)+'%';
+});
+const drop=()=>{
+  if(painting){painting=false;saveMap();return}
+  if(!dragging)return;const{id,el,x,y}=dragging;dragging=null;el.classList.remove('drag');
+  if(x!=null&&me.role!=='mj'&&blocked(x,y)){toast('Impossible : il y a un mur ou un obstacle sur cette case.');renderBoard();return}
+  if(x!=null)W(db.doc(`games/${me.code}/tokens/${id}`).update({x,y})).catch(()=>renderBoard());
+};
+$('#board').addEventListener('pointerup',drop);$('#board').addEventListener('pointercancel',drop);
+$('#board').addEventListener('dblclick',e=>{const el=e.target.closest('.tok');if(el&&me.role==='mj')W(db.doc(`games/${me.code}/tokens/${el.dataset.id}`).delete()).catch(()=>{})});
+
+/* ---------- Chat et journal ---------- */
+let lastShown=null,animFrom=Date.now(),animated=new Set();
+const SHAPES={4:'polygon(50% 2%,98% 96%,2% 96%)',6:'inset(4% round 18%)',8:'polygon(50% 0,100% 50%,50% 100%,0 50%)',10:'polygon(50% 0,100% 42%,50% 100%,0 42%)',12:'polygon(50% 0,100% 38%,81% 100%,19% 100%,0 38%)',20:'polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%)'};
+function throwDice(m){
+  const B=$('#board'),list=(m.dice||[]).slice(0,10);if(!list.length)return;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ch=[...S.chars.values()].find(c=>c.owner===m.who);
+  const col=m.role==='mj'?'#8c1a2b':(/^#[0-9a-f]{3,6}$/i.test(ch?.color||'')?ch.color:'#2e6fd1');
+  const per=Math.min(5,list.length),cx=8+Math.random()*(80-per*8),cy=12+Math.random()*40,els=[];
+  list.forEach((dd,i)=>{
+    const f=num(dd.f,6),el=document.createElement('div');
+    el.className=`die d${f} roll`+(dd.off?' off':'')+(f===20&&dd.v===20&&!dd.off?' crit':'');
+    el.style.setProperty('--shape',SHAPES[f]||'circle(50%)');el.style.setProperty('--c',col);
+    el.style.left=(cx+(i%5)*8+Math.random()*2)+'%';el.style.top=(cy+Math.floor(i/5)*15+Math.random()*4)+'%';
+    el.style.animationDelay=(i*80)+'ms';
+    const sp=document.createElement('span');el.append(sp);B.append(el);els.push(el);
+    if(reduce)sp.textContent=dd.v;
+    else{let n=0;const iv=setInterval(()=>{sp.textContent=1+Math.floor(Math.random()*f);if(++n>13){clearInterval(iv);sp.textContent=dd.v}},65)}
+  });
+  const t=document.createElement('div');t.className='dtot'+(m.nat===20?' crit':'');
+  t.textContent=`${m.who} : ${m.total}`;t.style.left=cx+'%';t.style.top=Math.min(90,cy+Math.ceil(list.length/5)*15+4)+'%';
+  setTimeout(()=>B.append(t),reduce?0:1000);els.push(t);
+  setTimeout(()=>{els.forEach(x=>x.classList.add('out'));setTimeout(()=>els.forEach(x=>x.remove()),700)},3400+list.length*80);
+}
+function renderLog(){
+  const L=$('#log'),stick=L.scrollHeight-L.scrollTop-L.clientHeight<60;
+  const vis=S.log.filter(m=>!m.secret||me.role==='mj');
+  L.innerHTML=vis.length?vis.map(m=>{
+    const time=new Date(m.ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+    if(m.kind==='sys')return`<div class="msg sys mut">${esc(m.detail)}</div>`;
+    if(m.kind==='roll'){const crit=m.nat===20,fail=m.nat===1;return`<div class="msg roll${crit?' crit':''}${fail?' fail':''}${m.secret?' secret':''}">
+      <span class="tot">${esc(m.total)}</span><div class="w">${esc(m.who)}${m.role==='mj'?' (MJ)':''} <span class="mut">${time}${m.secret?' · jet caché':''}</span></div>
+      <div class="t">${esc(m.label)}${crit?' · <b>Réussite critique !</b>':fail?' · <b>Échec critique</b>':''}</div><div class="mut">${esc(m.detail)}</div></div>`}
+    return`<div class="msg"><div class="w">${esc(m.who)}${m.role==='mj'?' (MJ)':''} <span class="mut">${time}</span></div><div class="t">${esc(m.detail)}</div></div>`;
+  }).join(''):'<p class="mut">Le journal est vide. Les messages et les jets de dés de toute la table apparaîtront ici.</p>';
+  if(stick)L.scrollTop=L.scrollHeight;
+  for(const m of vis){const k=m.ts+'|'+m.who+'|'+m.total;if(m.kind==='roll'&&m.ts>animFrom&&!animated.has(k)){animated.add(k);throwDice(m)}}
+  const last=[...vis].reverse().find(m=>m.kind==='roll');
+  const box=$('#last'),st=box.querySelector('strong');
+  if(last){
+    box.classList.toggle('crit',last.nat===20);
+    st.textContent=last.total;$('#lastTxt').textContent=`${last.who} · ${last.label}`;
+    const key=last.ts+last.who;if(lastShown!==key){lastShown=key;st.classList.remove('pop');void st.offsetWidth;st.classList.add('pop')}
+  }else{st.textContent='–';$('#lastTxt').textContent='Personne n’a encore lancé';box.classList.remove('crit')}
+}
+$('#fChat').addEventListener('submit',e=>{
+  e.preventDefault();const v=$('#chatIn').value.trim();if(!v)return;
+  if(/^\/r(oll)?\s+/i.test(v)){const x=v.replace(/^\/r(oll)?\s+/i,'');roll(x,x);$('#chatIn').value='';return}
+  W(db.collection(`games/${me.code}/log`).add({ts:Date.now(),who:me.name,role:me.role,kind:'chat',label:'',total:0,detail:v})).then(()=>{$('#chatIn').value=''}).catch(()=>{});
+});
+
+/* ---------- Démarrage ---------- */
+function fireDB(fs){
+  const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
+  const wrapDoc=r=>({id:r.id,path:r.path,get:()=>r.get(),set:d=>r.set(d),
+    update:d=>Object.values(d).some(plain)?r.set(d,{merge:true}):r.update(d),
+    delete:()=>r.delete(),onSnapshot:(n,e)=>r.onSnapshot({includeMetadataChanges:true},n,e),collection:c=>wrapCol(r.collection(c))});
+  const wrapQ=q=>({orderBy:(f,d)=>wrapQ(q.orderBy(f,d)),limit:n=>wrapQ(q.limit(n)),where:(x,y,z)=>wrapQ(q.where(x,y,z)),get:()=>q.get(),onSnapshot:(n,e)=>q.onSnapshot({includeMetadataChanges:true},n,e)});
+  const wrapCol=c=>({...wrapQ(c),path:c.path,doc:id=>wrapDoc(id?c.doc(id):c.doc()),add:async d=>wrapDoc(await c.add(d))});
+  return{doc:p=>wrapDoc(fs.doc(p)),collection:p=>wrapCol(fs.collection(p))};
+}
+async function start(){
+  const cfg=typeof FIREBASE_CONFIG!=='undefined'?FIREBASE_CONFIG:{};
+  if(window.firebase&&cfg.apiKey&&cfg.projectId){
+    try{
+      firebase.initializeApp(cfg);
+      const fs=firebase.firestore();
+      fs.settings({ignoreUndefinedProperties:true});
+      db=fireDB(fs);
+      $('#lobbyMsg').textContent='Prêt. Le MJ crée la partie et donne le code à ses joueurs.';
+    }catch(e){console.error(e);db=null}
+  }
+  if(!db){
+    db=localDB();
+    $('#lobbyMsg').textContent=!window.firebase?'Mode test : Firebase n’a pas pu se charger (vérifie ta connexion internet). Rien ne sera partagé.'
+      :'Mode test : la configuration Firebase n’est pas encore remplie dans le fichier. Rien ne sera partagé entre les joueurs.';
+  }
+  if(me?.code&&me?.name){
+    const g=await db.doc(`games/${me.code}`).get().catch(()=>null);
+    if(g?.exists)enter();
+  }
+}
+start();
+}
+</script>
+</body>
+</html>
