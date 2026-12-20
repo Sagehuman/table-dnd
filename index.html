@@ -1156,16 +1156,16 @@ function buildSheet(){
     else if(ds.pip){const sl=structuredClone(c.slots||{}),l=ds.pip,m=num(sl[l]?.m);let u=num(sl[l]?.u);u=ds.on==='1'?Math.min(m,u+1):Math.max(0,u-1);sl[l]={m,u};queue({slots:sl});renderSlots({slots:sl})}
     else if(ds.cast!=null){if(notMyTurn())return;const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l);
       const wOn=x.w!==''&&x.w!=null&&(c.attacks||[])[num(x.w)],K=wOn?null:spellKind(x);
-      const doRoll=lvl=>{if(NOROLL.has(x.n)&&!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
-      const effect=(lvl,tgs)=>{if(K&&tgs&&tgs.length)spellEffect(c,x,lvl,tgs);else doRoll(lvl)};
-      const tgFor=()=>K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):Promise.resolve(false);
+      const doRoll=(lvl,tn='')=>{if(NOROLL.has(x.n)&&!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}${tn?' → '+tn:''}`,F.f)};
+      const effect=(lvl,tgs)=>{if(K&&String(x.d||'').trim()&&tgs&&tgs.length)spellEffect(c,x,lvl,tgs);else{const tn=tgs&&tgs.length?tgs.map(t=>t.self?'lui-même':t.n).join(', '):'';if(tn)setTimeout(()=>sysLog(`${c.name} cible ${tn} avec ${x.n}.`),300);setTimeout(()=>doRoll(lvl,tn),tn?700:0)}};
+      const tgFor=()=>wOn?Promise.resolve(false):K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):pickTargets(b,x.n,{multi:true,any:true,range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:false,area:AREA_SP.has(x.n)}:null});
       (async()=>{
-        if(!l){const tgs=await tgFor();if(tgs===null)return;sysLog(`${c.name} lance ${x.n} (tour de magie).`);effect(0,tgs);return}
+        if(!l){const tgs=await tgFor();if(tgs===null)return;sysLog(`${c.name} lance ${x.n} (tour de magie).`);setTimeout(()=>effect(0,tgs),300);return}
         const use=await askLevel(b,c,x,true);if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
         const tgs=await tgFor();if(tgs===null)return;
         const cc=local(),sl=structuredClone(cc.slots||{});if(num(sl[use]?.m)-num(sl[use]?.u)<=0)return toast('Plus d’emplacement de ce niveau.');
         sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
-        sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}).`);effect(use,tgs)})()}
+        sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}).`);setTimeout(()=>effect(use,tgs),300)})()}
     else if(ds.sdice!=null){if(notMyTurn())return;const x=c.spells?.[+ds.sdice];if(!x)return;const l=num(x.l);
       const go=lvl=>{if(lvl==null)return;const F=spellFormula(c,x,Math.max(l,lvl));if(!F.f)return toast('Indique d’abord les dés du sort, par exemple 3d6.');roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
       if(!l)go(0);else askLevel(b,c,x,false).then(go)}
@@ -1882,19 +1882,20 @@ async function pickTargets(btn,title,o={}){
   const mineT=[...S.tokens.values()].find(t=>t.ref&&t.ref===me.charId),list=[];
   const dOf=t=>mineT&&t?Math.max(Math.abs(num(t.x)-num(mineT.x)),Math.abs(num(t.y)-num(mineT.y)))*SQ:null;
   if(o.heal){for(const[id,c2]of S.chars){const t=[...S.tokens.values()].find(z=>z.ref===id);list.push({n:id===me.charId?(c2.name||me.name):c2.name,self:id===me.charId,ref:id,kind:'pc',ac:num(c2.ac),dist:id===me.charId?null:dOf(t),hp:`${num(c2.hp)}/${num(c2.hpMax)} PV`})}}
-  else for(const[,t]of S.tokens){if(t.ref&&t.ref===me.charId)continue;
+  else{if(o.any&&me.charId&&S.chars.get(me.charId)){const c2=S.chars.get(me.charId);list.push({n:c2.name||me.name,self:true,ref:me.charId,kind:'pc',ac:num(c2.ac),dist:null})}
+  for(const[,t]of S.tokens){if(t.ref&&t.ref===me.charId)continue;
     const m=t.ref?S.mons.get(t.ref):null,c2=t.ref?S.chars.get(t.ref):null;
-    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:dOf(t),down:!!m&&num(m.hp)<=0})}
+    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:dOf(t),down:!!m&&num(m.hp)<=0})}}
   if(!list.length)return false;
   for(const x of list){const t=o.range&&!x.self?rangeTest(o.range,x.dist):null;x.out=!!t?.out;x.dis=!!t?.dis;x.rnote=t?.note||'';x.thrown=!!t?.thrown}
-  list.sort((a,b)=>o.heal?(b.self-a.self):((a.kind==='pc')-(b.kind==='pc')||(a.down-b.down)||(a.out-b.out)||(a.dist??99)-(b.dist??99)));
+  list.sort((a,b)=>o.heal?(b.self-a.self):o.any&&(a.self||b.self)?(b.self-a.self):((a.kind==='pc')-(b.kind==='pc')||(a.down-b.down)||(a.out-b.out)||(a.dist??99)-(b.dist??99)));
   const item=(x,i)=>`${esc(x.n)}${x.self?' (toi)':''}${x.down?' (à terre)':''}<small>${[o.heal?x.hp:x.kind==='pc'?'allié':x.kind==='mon'?'ennemi':'pion',x.dist!=null?`à ${fm(x.dist)} m`:'',x.rnote].filter(Boolean).join(' · ')}</small>`;
   const rl=o.range?(o.range.spell!==undefined?(o.range.spell==null?'portée illimitée':o.range.spell<=1.5?'portée : contact (1,5 m)':`portée : ${fm(o.range.spell)} m${o.range.area?' (zone comprise)':''}`):rangeLabel(o.range)):'';
   const noPos=o.range&&!myTok()&&me.role!=='mj'?'<br><span class="mut">Place ton pion sur la carte pour que la portée soit vérifiée.</span>':'';
   const dis=x=>x.out?' disabled aria-disabled="true" style="opacity:.45"':'';
-  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : ${o.multi?'choisis les cibles (plusieurs possibles)':o.heal?'qui soigner ?':'sur qui ?'}${rl?`<br><small class="mut">📏 ${rl}</small>`:''}${noPos}</p>
+  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : ${o.any?'sur qui ? (une ou plusieurs cibles)':o.multi?'choisis les cibles (plusieurs possibles)':o.heal?'qui soigner ?':'sur qui ?'}${rl?`<br><small class="mut">📏 ${rl}</small>`:''}${noPos}</p>
     <div class="lst">${list.map((x,i)=>o.multi?`<button type="button" data-t="${i}" aria-pressed="false"${dis(x)}>${item(x,i)}</button>`:`<button type="button" data-v="${i}"${dis(x)}>${item(x,i)}</button>`).join('')}
-    <button type="button" data-v="none">Sans cible<small>lancer les dés seulement</small></button></div>
+    <button type="button" data-v="none">Sans cible<small>${o.any?'lancer le sort sans viser personne':'lancer les dés seulement'}</small></button></div>
     <div class="row" style="justify-content:flex-end;gap:6px">${o.multi?'<button type="button" class="pri" data-v="ok" disabled>Valider</button>':''}<button type="button" data-v="x">Annuler</button></div>`);
   if(v==null||v==='x')return null;if(v==='none')return false;
   if(v.startsWith('ok:'))return v.slice(3).split(',').filter(Boolean).map(i=>list[num(i)]).filter(Boolean);
@@ -1917,7 +1918,7 @@ async function spellEffect(c,x,lvl,tgs){
   if(K.k==='a'){const tg=tgs[0];const r=await roll(`${c.name} · ${x.n}${lv} → ${tg.n} (attaque de sort${tg.dis?', ennemi au contact':''})`,'1d20'+sign(atkB),advMix(tg.dis));if(!r)return;
     const hit=tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;await wait();
     sysLog(`${x.n} de ${c.name} sur ${tg.n} : ${r.nat===20?'COUP CRITIQUE ! 💥':r.nat===1?'échec critique, raté.':hit===null?'résultat '+r.total+', le MJ dit si ça touche.':hit?'touché !':'raté.'}`);
-    if(hit===false||r.nat===1)return;
+    if(hit===false||r.nat===1)return;await new Promise(z=>setTimeout(z,500));
     const dm=await roll(`${c.name} · dégâts : ${x.n}${lv} → ${tg.n}${r.nat===20?' (critique)':''}`,r.nat===20?critF(F):F);if(dm&&hit!==null){await wait();applyDmg(tg,dm.total)}}
   else if(K.k==='auto'){const tg=tgs[0];const dm=await roll(`${c.name} · ${x.n}${lv} → ${tg.n}`,F);if(dm){await wait();applyDmg(tg,dm.total)}}
   else if(K.k==='heal'){const hr=await roll(`${c.name} · ${x.n}${lv} → ${tgs.map(t=>t.n).join(', ')}`,F);if(!hr)return;await wait();for(const tg of tgs)applyHeal(tg,hr.total)}
