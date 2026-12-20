@@ -139,6 +139,18 @@ button:disabled{opacity:.35;cursor:not-allowed}
 .tabs button[aria-selected=true]{color:var(--redt);box-shadow:inset 0 -3px 0 var(--redt)}
 
 /* Table de jeu */
+#mapWrap{position:relative;display:grid;gap:8px;align-content:start}
+.mapView{position:relative;width:100%;aspect-ratio:20/12;overflow:auto;display:flex;border-radius:10px;scrollbar-width:thin;overscroll-behavior:contain}
+.mapView>.board{flex:none;margin:auto;width:100%}
+.mapView.pan{cursor:grabbing}.mapView.canpan .board:not(.edit){cursor:grab}
+.mapctl{position:absolute;right:8px;bottom:8px;z-index:12;display:flex;gap:4px;background:color-mix(in srgb,var(--panel) 88%,transparent);padding:4px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.mapctl button{min-height:34px;min-width:34px;padding:4px 8px}
+#zTxt{min-width:64px;font-variant-numeric:tabular-nums}
+body.mapfull{overflow:hidden}
+body.mapfull #mapWrap{position:fixed;inset:0;z-index:35;background:var(--bg);padding:10px;display:flex;flex-direction:column}
+body.mapfull .mapView{aspect-ratio:auto;flex:1 1 0;min-height:0}
+body.mapfull .mapctl{right:18px;bottom:18px}
+@container (max-width:520px){#bFull span{display:none}}
 .board{position:relative;aspect-ratio:20/12;background-color:var(--board);border-radius:10px;overflow:hidden;touch-action:none;
 background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradient(90deg,var(--gridl) 1px,transparent 1px);background-size:5% calc(100%/12)}
 .tok{position:absolute;width:5%;height:calc(100%/12);display:grid;place-items:center;cursor:grab;user-select:none;touch-action:none}
@@ -287,9 +299,19 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
         <h2>Table de jeu</h2>
         <div class="row" id="boardTools"></div>
       </div>
-      <div id="combatBar" class="hide" aria-live="polite"></div>
-      <div class="edtools hide" id="edTools"></div>
-      <div class="board" id="board" aria-label="Carte quadrillée, faites glisser les pions"></div>
+      <div id="mapWrap">
+        <div id="combatBar" class="hide" aria-live="polite"></div>
+        <div class="edtools hide" id="edTools"></div>
+        <div class="mapView" id="mapView">
+          <div class="board" id="board" aria-label="Carte quadrillée, faites glisser les pions"></div>
+        </div>
+        <div class="mapctl" id="mapCtl" role="toolbar" aria-label="Zoom de la carte">
+          <button type="button" data-z="out" title="Dézoomer" aria-label="Dézoomer">−</button>
+          <button type="button" data-z="fit" id="zTxt" title="Revenir à la taille normale">100 %</button>
+          <button type="button" data-z="in" title="Zoomer" aria-label="Zoomer">+</button>
+          <button type="button" data-z="full" id="bFull" title="Carte en plein écran">⛶ <span>Plein écran</span></button>
+        </div>
+      </div>
       <div class="tray">
         <div style="display:grid;gap:8px">
           <h2>Lancer de dés</h2>
@@ -1641,7 +1663,9 @@ const boardRO=new ResizeObserver(sizeTokens);boardRO.observe($('#board'));
 const canMove=t=>me.role==='mj'||t.owner===me.name||t.ref===me.charId;
 $('#board').addEventListener('pointerdown',e=>{
   if(editing){painting=true;$('#board').setPointerCapture(e.pointerId);paintAt(e);return}
-  const el=e.target.closest('.tok');if(!el)return;
+  const el=e.target.closest('.tok');
+  if(!el){if(pinch)return;const V=$('#mapView');if(V.classList.contains('canpan')){panning={x:e.clientX,y:e.clientY,sl:V.scrollLeft,st:V.scrollTop,id:e.pointerId};V.classList.add('pan');$('#board').setPointerCapture(e.pointerId)}return}
+  if(pinch)return;
   const t=S.tokens.get(el.dataset.id);if(!t)return;
   if(!canMove(t))return toast('Seul le MJ peut déplacer ce pion.');
   if(me.role!=='mj'&&inCombat()&&ini0().tpt){const ce=curEntry();if(!(ce&&t.ref&&t.ref===ce.ref))return toast(`Ce n’est pas ton tour : au tour de ${ce?.n||'quelqu’un d’autre'}.`)}
@@ -1649,12 +1673,14 @@ $('#board').addEventListener('pointerdown',e=>{
 });
 $('#board').addEventListener('pointermove',e=>{
   if(painting){paintAt(e);return}
-  if(!dragging)return;const r=$('#board').getBoundingClientRect();
+  if(panning){if(pinch||e.pointerId!==panning.id)return;const V=$('#mapView');V.scrollLeft=panning.sl-(e.clientX-panning.x);V.scrollTop=panning.st-(e.clientY-panning.y);return}
+  if(!dragging)return;if(pinch){const d0=dragging;dragging=null;d0.el.classList.remove('drag');renderBoard();return}const r=$('#board').getBoundingClientRect();
   const x=Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-r.left)/r.width*COLS))),y=Math.max(0,Math.min(ROWS-1,Math.floor((e.clientY-r.top)/r.height*ROWS)));
   dragging.x=x;dragging.y=y;dragging.el.style.left=(x*100/COLS)+'%';dragging.el.style.top=(y*100/ROWS)+'%';
 });
 const drop=()=>{
   if(painting){painting=false;saveMap();return}
+  if(panning){panning=null;$('#mapView').classList.remove('pan');return}
   if(!dragging)return;const{id,el,x,y}=dragging;dragging=null;el.classList.remove('drag');
   if(x!=null&&me.role!=='mj'&&blocked(x,y)){toast('Impossible : il y a un mur ou un obstacle sur cette case.');renderBoard();return}
   if(x!=null&&inCombat()){const ce=curEntry(),t=S.tokens.get(id);
@@ -1667,6 +1693,45 @@ const drop=()=>{
 };
 $('#board').addEventListener('pointerup',drop);$('#board').addEventListener('pointercancel',drop);
 $('#board').addEventListener('dblclick',e=>{const el=e.target.closest('.tok');if(el&&me.role==='mj')W(db.doc(`games/${me.code}/tokens/${el.dataset.id}`).delete()).catch(()=>{})});
+
+/* ---------- Zoom et plein écran ---------- */
+let zoom=1,panning=null;const ptrs=new Map();let pinch=null;
+const ZMIN=.5,ZMAX=4;
+function applyZoom(ax,ay){
+  const V=$('#mapView'),B=$('#board');if(!V||!B)return;
+  const vw=V.clientWidth,vh=V.clientHeight;if(!vw)return;
+  const fit=Math.min(vw,vh*COLS/ROWS),oldW=B.offsetWidth||fit;
+  if(ax==null){ax=vw/2;ay=vh/2}
+  const fx=(V.scrollLeft+ax-B.offsetLeft)/oldW,fy=(V.scrollTop+ay-B.offsetTop)/(B.offsetHeight||oldW*ROWS/COLS);
+  const w=Math.round(fit*zoom);B.style.width=w+'px';
+  V.scrollLeft=fx*w+B.offsetLeft-ax;V.scrollTop=fy*B.offsetHeight+B.offsetTop-ay;
+  $('#zTxt').textContent=Math.round(zoom*100)+' %';
+  V.classList.toggle('canpan',V.scrollWidth>V.clientWidth+1||V.scrollHeight>V.clientHeight+1);
+}
+function setZoom(z,ax,ay){zoom=Math.max(ZMIN,Math.min(ZMAX,z));applyZoom(ax,ay)}
+function setFull(on){
+  document.body.classList.toggle('mapfull',on);
+  $('#bFull').innerHTML=on?'✕ <span>Quitter le plein écran</span>':'⛶ <span>Plein écran</span>';$('#bFull').title=on?'Quitter le plein écran (Échap)':'Carte en plein écran';
+  if(on){zoom=1;document.documentElement.requestFullscreen?.().catch(()=>{})}else if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+  requestAnimationFrame(()=>applyZoom());
+}
+$('#mapCtl').addEventListener('click',e=>{const b=e.target.closest('button[data-z]');if(!b)return;const z=b.dataset.z;
+  if(z==='in')setZoom(zoom*1.25);else if(z==='out')setZoom(zoom/1.25);else if(z==='fit')setZoom(1);else if(z==='full')setFull(!document.body.classList.contains('mapfull'))});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('mapfull'))setFull(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('mapfull')&&!$('#spop')&&!$('#wiz'))setFull(false)});
+$('#mapView').addEventListener('wheel',e=>{if(!e.ctrlKey&&!document.body.classList.contains('mapfull'))return;e.preventDefault();
+  const r=$('#mapView').getBoundingClientRect();setZoom(zoom*Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+new ResizeObserver(()=>applyZoom()).observe($('#mapView'));
+// pincer à deux doigts
+$('#mapView').addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2&&!dragging&&!painting){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:zoom};panning=null;$('#mapView').classList.remove('pan')}},true);
+$('#mapView').addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()],r=$('#mapView').getBoundingClientRect();setZoom(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top)}},true);
+const ptrEnd=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};
+$('#mapView').addEventListener('pointerup',ptrEnd,true);$('#mapView').addEventListener('pointercancel',ptrEnd,true);
+function visFrac(){const V=$('#mapView'),B=$('#board');if(!V||!B||!B.offsetWidth)return{x0:0,w:100,y0:0,h:100};
+  const x0=Math.max(0,V.scrollLeft-B.offsetLeft)/B.offsetWidth,y0=Math.max(0,V.scrollTop-B.offsetTop)/B.offsetHeight;
+  return{x0:x0*100,w:Math.min(1,V.clientWidth/B.offsetWidth)*100,y0:y0*100,h:Math.min(1,V.clientHeight/B.offsetHeight)*100}}
 
 /* ---------- Combat ---------- */
 const SQ=1.5,fm=v=>String(Math.round(v*10)/10).replace('.',',');
@@ -1777,19 +1842,19 @@ function throwDice(m){
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ch=[...S.chars.values()].find(c=>c.owner===m.who);
   const col=m.role==='mj'?'#8c1a2b':(/^#[0-9a-f]{3,6}$/i.test(ch?.color||'')?ch.color:'#2e6fd1');
-  const per=Math.min(5,list.length),cx=8+Math.random()*(80-per*8),cy=12+Math.random()*40,els=[];
+  const per=Math.min(5,list.length),cx=8+Math.random()*(80-per*8),cy=12+Math.random()*40,els=[],vf=visFrac(),VX=v=>vf.x0+v*vf.w/100,VY=v=>vf.y0+v*vf.h/100;
   list.forEach((dd,i)=>{
     const f=num(dd.f,6),el=document.createElement('div');
     el.className=`die d${f} roll`+(dd.off?' off':'')+(f===20&&dd.v===20&&!dd.off?' crit':'');
     el.style.setProperty('--shape',SHAPES[f]||'circle(50%)');el.style.setProperty('--c',col);
-    el.style.left=(cx+(i%5)*8+Math.random()*2)+'%';el.style.top=(cy+Math.floor(i/5)*15+Math.random()*4)+'%';
+    el.style.left=VX(cx+(i%5)*8+Math.random()*2)+'%';el.style.top=VY(cy+Math.floor(i/5)*15+Math.random()*4)+'%';
     el.style.animationDelay=(i*80)+'ms';
     const sp=document.createElement('span');el.append(sp);B.append(el);els.push(el);
     if(reduce)sp.textContent=dd.v;
     else{let n=0;const iv=setInterval(()=>{sp.textContent=1+Math.floor(Math.random()*f);if(++n>13){clearInterval(iv);sp.textContent=dd.v}},65)}
   });
   const t=document.createElement('div');t.className='dtot'+(m.nat===20?' crit':'');
-  t.textContent=`${m.who} : ${m.total}`;t.style.left=cx+'%';t.style.top=Math.min(90,cy+Math.ceil(list.length/5)*15+4)+'%';
+  t.textContent=`${m.who} : ${m.total}`;t.style.left=VX(cx)+'%';t.style.top=VY(Math.min(90,cy+Math.ceil(list.length/5)*15+4))+'%';
   setTimeout(()=>B.append(t),reduce?0:1000);els.push(t);
   setTimeout(()=>{els.forEach(x=>x.classList.add('out'));setTimeout(()=>els.forEach(x=>x.remove()),700)},3400+list.length*80);
 }
