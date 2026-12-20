@@ -1137,8 +1137,10 @@ function buildSheet(){
     else if(ds.del){const arr=structuredClone(c[ds.del]||[]);arr.splice(+ds.i,1);queue({[ds.del]:arr});
       if(ds.del==='attacks'){const di=+ds.i,sp=structuredClone(c.spells||[]);let chg=false;for(const x of sp)if(x.w!==''&&x.w!=null){const w=num(x.w);if(w===di){x.w='';chg=true}else if(w>di){x.w=String(w-1);chg=true}}if(chg)queue({spells:sp})}flush();renderList(ds.del,arr);refreshDerived();if(ds.del==='attacks')renderList('spells',local().spells||[])}
     else if(ds.hit!=null){if(notMyTurn())return;const i=+ds.hit,a=c.attacks?.[i];if(!a)return;const short=a.n.replace(/ \(.*/,'');
-      pickTarget(b,short).then(async tg=>{if(tg===null)return;
-        const r=await d20(`${c.name} · attaque : ${short}${tg?' → '+tg.n:''}`,num(String(a.b).replace(/\s/g,'')));if(!r)return;
+      const R=weaponRange(a);
+      pickTarget(b,short,{range:R}).then(async tg=>{if(tg===null)return;
+        const bo=num(String(a.b).replace(/\s/g,'')),why=tg&&tg.dis?(tg.rnote.includes('longue')?' · longue portée':' · ennemi au contact'):'';
+        const r=await roll(`${c.name} · attaque : ${short}${tg?(tg.thrown?' (lancer)':'')+' → '+tg.n:''}${why}`,'1d20'+(bo?sign(bo):''),advMix(tg&&tg.dis));if(!r)return;
         const hit=tg&&tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;
         lastAtk={i,tg,hit,crit:r.nat===20,ts:Date.now()};
         await new Promise(z=>setTimeout(z,1200));
@@ -1153,7 +1155,7 @@ function buildSheet(){
       const wOn=x.w!==''&&x.w!=null&&(c.attacks||[])[num(x.w)],K=wOn?null:spellKind(x);
       const doRoll=lvl=>{if(NOROLL.has(x.n)&&!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
       const effect=(lvl,tgs)=>{if(K&&tgs&&tgs.length)spellEffect(c,x,lvl,tgs);else doRoll(lvl)};
-      const tgFor=()=>K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal'}):Promise.resolve(false);
+      const tgFor=()=>K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):Promise.resolve(false);
       (async()=>{
         if(!l){const tgs=await tgFor();if(tgs===null)return;sysLog(`${c.name} lance ${x.n} (tour de magie).`);effect(0,tgs);return}
         const use=await askLevel(b,c,x,true);if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
@@ -1836,12 +1838,43 @@ function popMenu(btn,html){return new Promise(res=>{
   const done=v=>{p.remove();document.removeEventListener('pointerdown',out,true);res(v)};
   const out=e=>{if(!p.contains(e.target))done(null)};setTimeout(()=>document.addEventListener('pointerdown',out,true));
   p.onclick=e=>{const t=e.target.closest('button[data-t]');
+    if(t&&t.disabled)return;
     if(t){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')==='true'?'false':'true');const n=p.querySelectorAll('[data-t][aria-pressed="true"]').length,ok=p.querySelector('[data-v="ok"]');if(ok){ok.disabled=!n;ok.textContent=n?`Valider (${n})`:'Valider'}return}
     const b=e.target.closest('button[data-v]');if(!b||b.disabled)return;
     done(b.dataset.v==='ok'?'ok:'+[...p.querySelectorAll('[data-t][aria-pressed="true"]')].map(x=>x.dataset.t).join(','):b.dataset.v)};
   p.onkeydown=e=>{if(e.key==='Escape')done(null)};
   p.querySelector('.lst button')?.focus({preventScroll:true});
 })}
+// ----- Portées -----
+const SPELL_RNG={"Contact glacial":36,"Décharge occulte":36,"Fouet épineux":9,"Poigne électrique":1.5,"Produire une flamme":9,"Rayon de givre":18,"Trait de feu":36,"Blessure":1.5,"Orbe chromatique":27,"Rayon empoisonné":9,"Rayon traçant":36,"Flèche acide de Melf":27,"Rayon ardent":36,"Toucher du vampire":1.5,"Arme spirituelle":18,"Lame de feu":1.5,"Main de Bigby":36,
+ "Projectile magique":36,"Chauffer le métal":18,"Nuée de dagues":19.5,"Soins":1.5,"Mot de guérison":18,"Aura de vitalité":9,"Régénération":1.5,"Prière de guérison":9,"Mot de guérison de groupe":18,"Soins de groupe":18,
+ "Bouffée de poison":3,"Flamme sacrée":18,"Moquerie cruelle":18,"Murmures dissonants":18,"Représailles infernales":18,"Flétrissement":9,"Doigt de mort":18,"Désintégration":18,"Sphère de feu":19.5,
+ "Aspersion acide":18,"Mains brûlantes":4.5,"Bras d’Hadar":3,"Vague tonnante":4.5,"Fracassement":21,"Boule de feu":51,"Éclair":30,"Esprits gardiens":4.5,"Tempête de grêle":96,"Colonne de flamme":21,"Cône de froid":18,"Fléau d’insectes":96,"Nuage mortel":42,"Cercle de mort":63,"Barrière de lames":27,"Chaîne d’éclairs":54,"Rayon de soleil":18,"Boule de feu à retardement":51,"Explosion solaire":63,"Appel de la foudre":37.5,"Mur de feu":54};
+const AREA_SP=new Set(["Fracassement","Boule de feu","Tempête de grêle","Colonne de flamme","Fléau d’insectes","Nuage mortel","Cercle de mort","Chaîne d’éclairs","Boule de feu à retardement","Explosion solaire","Appel de la foudre","Mur de feu","Nuée de dagues","Sphère de feu"]);
+const myTok=()=>me&&[...S.tokens.values()].find(t=>t.ref&&t.ref===me.charId);
+function nearFoe(){const mt=myTok();if(!mt)return false;
+  return[...S.tokens.values()].some(t=>{const m=t.ref&&S.mons.get(t.ref);return m&&num(m.hp)>0&&Math.max(Math.abs(num(t.x)-num(mt.x)),Math.abs(num(t.y)-num(mt.y)))<=1})}
+const advMix=dis=>{const v=$('#dAdv').value;return!dis?v:v==='adv'?'':'dis'};
+function weaponRange(a){
+  const full=String(a?.n||''),base=full.replace(/\s*\(.*/,'').trim(),lo=base.toLowerCase();
+  const W2=WEAPONS[base]||Object.entries(WEAPONS).sort((x,y)=>y[0].length-x[0].length).find(([k])=>lo.startsWith(k.toLowerCase()))?.[1];
+  const txt=full+' '+(W2?W2[3]:''),nb=v=>parseFloat(String(v).replace(',','.'));
+  let m=txt.match(/portée\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/i);
+  if(m)return{ranged:true,n:nb(m[1]),l:nb(m[2])};
+  if(/\b(arc|arbal[eè]te|fronde|sarbacane)\b/i.test(base))return{ranged:true,n:24,l:96};
+  const reach=/allonge/i.test(txt)?3:1.5;m=txt.match(/lancer\s*(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/i);
+  return{ranged:false,reach,n:m?nb(m[1]):null,l:m?nb(m[2]):null};
+}
+function rangeLabel(R){return R.ranged?`portée ${fm(R.n)} m (longue portée ${fm(R.l)} m)`:`corps à corps ${fm(R.reach)} m${R.l?` · lancer ${fm(R.n)}/${fm(R.l)} m`:''}`}
+function rangeTest(R,d){ // -> {out,dis,note}
+  if(d==null)return{out:false,dis:false,note:''};
+  const nf=nearFoe();
+  if(R.spell!=null){if(R.spell===null||d<=R.spell){const dis=R.atk&&R.spell>1.5&&nf;return{out:false,dis,note:dis?'désavantage : ennemi au contact':''}}return{out:true,note:`hors de portée (max ${fm(R.spell)} m)`}}
+  if(R.ranged){if(d>R.l)return{out:true,note:`hors de portée (max ${fm(R.l)} m)`};const lng=d>R.n;const dis=lng||nf;return{out:false,dis,note:lng?'longue portée : désavantage':nf?'désavantage : ennemi au contact':''}}
+  if(d<=R.reach)return{out:false,dis:false,note:''};
+  if(R.l&&d<=R.l){const lng=d>R.n;const dis=lng||nf;return{out:false,dis,thrown:true,note:'lancer'+(lng?', longue portée : désavantage':nf?', désavantage : ennemi au contact':'')}}
+  return{out:true,note:R.l?`trop loin (max ${fm(R.l)} m en lançant)`:`trop loin pour le corps à corps (${fm(R.reach)} m)`};
+}
 async function pickTargets(btn,title,o={}){
   const mineT=[...S.tokens.values()].find(t=>t.ref&&t.ref===me.charId),list=[];
   const dOf=t=>mineT&&t?Math.max(Math.abs(num(t.x)-num(mineT.x)),Math.abs(num(t.y)-num(mineT.y)))*SQ:null;
@@ -1850,17 +1883,21 @@ async function pickTargets(btn,title,o={}){
     const m=t.ref?S.mons.get(t.ref):null,c2=t.ref?S.chars.get(t.ref):null;
     list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:dOf(t),down:!!m&&num(m.hp)<=0})}
   if(!list.length)return false;
-  list.sort((a,b)=>o.heal?(b.self-a.self):((a.kind==='pc')-(b.kind==='pc')||(a.down-b.down)||(a.dist??99)-(b.dist??99)));
-  const item=(x,i)=>`${esc(x.n)}${x.self?' (toi)':''}${x.down?' (à terre)':''}<small>${[o.heal?x.hp:x.kind==='pc'?'allié':x.kind==='mon'?'ennemi':'pion',x.dist!=null?`à ${fm(x.dist)} m`:''].filter(Boolean).join(' · ')}</small>`;
-  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : ${o.multi?'choisis les cibles (plusieurs possibles)':o.heal?'qui soigner ?':'sur qui ?'}</p>
-    <div class="lst">${list.map((x,i)=>o.multi?`<button type="button" data-t="${i}" aria-pressed="false">${item(x,i)}</button>`:`<button type="button" data-v="${i}">${item(x,i)}</button>`).join('')}
+  for(const x of list){const t=o.range&&!x.self?rangeTest(o.range,x.dist):null;x.out=!!t?.out;x.dis=!!t?.dis;x.rnote=t?.note||'';x.thrown=!!t?.thrown}
+  list.sort((a,b)=>o.heal?(b.self-a.self):((a.kind==='pc')-(b.kind==='pc')||(a.down-b.down)||(a.out-b.out)||(a.dist??99)-(b.dist??99)));
+  const item=(x,i)=>`${esc(x.n)}${x.self?' (toi)':''}${x.down?' (à terre)':''}<small>${[o.heal?x.hp:x.kind==='pc'?'allié':x.kind==='mon'?'ennemi':'pion',x.dist!=null?`à ${fm(x.dist)} m`:'',x.rnote].filter(Boolean).join(' · ')}</small>`;
+  const rl=o.range?(o.range.spell!==undefined?(o.range.spell==null?'portée illimitée':o.range.spell<=1.5?'portée : contact (1,5 m)':`portée : ${fm(o.range.spell)} m${o.range.area?' (zone comprise)':''}`):rangeLabel(o.range)):'';
+  const noPos=o.range&&!myTok()&&me.role!=='mj'?'<br><span class="mut">Place ton pion sur la carte pour que la portée soit vérifiée.</span>':'';
+  const dis=x=>x.out?' disabled aria-disabled="true" style="opacity:.45"':'';
+  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : ${o.multi?'choisis les cibles (plusieurs possibles)':o.heal?'qui soigner ?':'sur qui ?'}${rl?`<br><small class="mut">📏 ${rl}</small>`:''}${noPos}</p>
+    <div class="lst">${list.map((x,i)=>o.multi?`<button type="button" data-t="${i}" aria-pressed="false"${dis(x)}>${item(x,i)}</button>`:`<button type="button" data-v="${i}"${dis(x)}>${item(x,i)}</button>`).join('')}
     <button type="button" data-v="none">Sans cible<small>lancer les dés seulement</small></button></div>
     <div class="row" style="justify-content:flex-end;gap:6px">${o.multi?'<button type="button" class="pri" data-v="ok" disabled>Valider</button>':''}<button type="button" data-v="x">Annuler</button></div>`);
   if(v==null||v==='x')return null;if(v==='none')return false;
   if(v.startsWith('ok:'))return v.slice(3).split(',').filter(Boolean).map(i=>list[num(i)]).filter(Boolean);
   return list[num(v)]?[list[num(v)]]:false;
 }
-async function pickTarget(btn,title){const r=await pickTargets(btn,title);return r?r[0]:r}
+async function pickTarget(btn,title,o={}){const r=await pickTargets(btn,title,o);return r?r[0]:r}
 const SPK_RAW={"Contact glacial": "a", "Décharge occulte": "a", "Fouet épineux": "a", "Poigne électrique": "a", "Produire une flamme": "a", "Rayon de givre": "a", "Trait de feu": "a", "Blessure": "a", "Orbe chromatique": "a", "Rayon empoisonné": "a", "Rayon traçant": "a", "Flèche acide de Melf": "a", "Rayon ardent": "a", "Toucher du vampire": "a", "Arme spirituelle": "a", "Lame de feu": "a", "Main de Bigby": "a", "Projectile magique": "auto", "Chauffer le métal": "auto", "Nuée de dagues": "auto", "Soins": "heal", "Mot de guérison": "heal", "Aura de vitalité": "heal", "Régénération": "heal", "Prière de guérison": "heal*", "Mot de guérison de groupe": "heal*", "Soins de groupe": "heal*", "Bouffée de poison": "s:con:0", "Flamme sacrée": "s:dex:0", "Moquerie cruelle": "s:wis:0", "Murmures dissonants": "s:wis:h", "Représailles infernales": "s:dex:h", "Flétrissement": "s:con:h", "Doigt de mort": "s:con:h", "Désintégration": "s:dex:0", "Sphère de feu": "s:dex:h", "Aspersion acide": "s*:dex:0", "Mains brûlantes": "s*:dex:h", "Bras d’Hadar": "s*:str:h", "Vague tonnante": "s*:con:h", "Fracassement": "s*:con:h", "Boule de feu": "s*:dex:h", "Éclair": "s*:dex:h", "Esprits gardiens": "s*:wis:h", "Tempête de grêle": "s*:dex:h", "Colonne de flamme": "s*:dex:h", "Cône de froid": "s*:con:h", "Fléau d’insectes": "s*:con:h", "Nuage mortel": "s*:con:h", "Cercle de mort": "s*:con:h", "Barrière de lames": "s*:dex:h", "Chaîne d’éclairs": "s*:dex:h", "Rayon de soleil": "s*:con:h", "Boule de feu à retardement": "s*:dex:h", "Explosion solaire": "s*:con:h", "Nuée de météores": "s*:dex:h", "Appel de la foudre": "s*:dex:h", "Glyphe de garde": "s*:dex:h", "Mur de feu": "s*:dex:h"};
 function spellKind(x){const r=SPK_RAW[x.n];if(!r)return null;const[k,ab,h]=r.split(':');return{k:k.replace('*',''),multi:k.includes('*'),ab,half:h==='h'}}
 function applyHeal(tg,amt){
@@ -1874,7 +1911,7 @@ async function spellEffect(c,x,lvl,tgs){
   const K=spellKind(x),F=spellFormula(c,x,lvl).f,lv=lvl>num(x.l)?` (niv. ${lvl})`:'';
   const ab=c.spAb||CLS[classKey(c.cls)]?.ab||'int',atkB=prof(c.level)+mod(c[ab]),dc=8+atkB,wait=()=>new Promise(z=>setTimeout(z,1200));
   if(!F)return;
-  if(K.k==='a'){const tg=tgs[0];const r=await d20(`${c.name} · ${x.n}${lv} → ${tg.n} (attaque de sort)`,atkB);if(!r)return;
+  if(K.k==='a'){const tg=tgs[0];const r=await roll(`${c.name} · ${x.n}${lv} → ${tg.n} (attaque de sort${tg.dis?', ennemi au contact':''})`,'1d20'+sign(atkB),advMix(tg.dis));if(!r)return;
     const hit=tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;await wait();
     sysLog(`${x.n} de ${c.name} sur ${tg.n} : ${r.nat===20?'COUP CRITIQUE ! 💥':r.nat===1?'échec critique, raté.':hit===null?'résultat '+r.total+', le MJ dit si ça touche.':hit?'touché !':'raté.'}`);
     if(hit===false||r.nat===1)return;
