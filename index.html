@@ -1167,7 +1167,9 @@ function buildSheet(){
         sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
         sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}).`);setTimeout(()=>effect(use,tgs),300)})()}
     else if(ds.sdice!=null){if(notMyTurn())return;const x=c.spells?.[+ds.sdice];if(!x)return;const l=num(x.l);
-      const go=lvl=>{if(lvl==null)return;const F=spellFormula(c,x,Math.max(l,lvl));if(!F.f)return toast('Indique d’abord les dés du sort, par exemple 3d6.');roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
+      const go=async lvl=>{if(lvl==null)return;const F=spellFormula(c,x,Math.max(l,lvl));if(!F.f)return toast('Indique d’abord les dés du sort, par exemple 3d6.');
+        const tgs=F.weapon?false:await pickTargets(b,x.n,{multi:true,any:true});if(tgs===null)return;const tn=tgs&&tgs.length?tgs.map(t=>t.self?'lui-même':t.n).join(', '):'';
+        roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}${tn?' → '+tn:''}`,F.f)};
       if(!l)go(0);else askLevel(b,c,x,false).then(go)}
   };
   sheetBuilt=me.charId;
@@ -1885,11 +1887,14 @@ async function pickTargets(btn,title,o={}){
   else{if(o.any&&me.charId&&S.chars.get(me.charId)){const c2=S.chars.get(me.charId);list.push({n:c2.name||me.name,self:true,ref:me.charId,kind:'pc',ac:num(c2.ac),dist:null})}
   for(const[,t]of S.tokens){if(t.ref&&t.ref===me.charId)continue;
     const m=t.ref?S.mons.get(t.ref):null,c2=t.ref?S.chars.get(t.ref):null;
-    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:dOf(t),down:!!m&&num(m.hp)<=0})}}
+    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:dOf(t),down:!!m&&num(m.hp)<=0})}
+  const onMap=new Set([...S.tokens.values()].map(t=>t.ref).filter(Boolean));
+  for(const[id,m]of S.mons)if(!onMap.has(id))list.push({n:m.name,ref:id,kind:'mon',ac:num(m.ac),dist:null,down:num(m.hp)<=0,off:true});
+  for(const[id,c2]of S.chars)if(id!==me.charId&&!onMap.has(id))list.push({n:c2.name,ref:id,kind:'pc',ac:num(c2.ac),dist:null,off:true})}
   if(!list.length)return false;
   for(const x of list){const t=o.range&&!x.self?rangeTest(o.range,x.dist):null;x.out=!!t?.out;x.dis=!!t?.dis;x.rnote=t?.note||'';x.thrown=!!t?.thrown}
   list.sort((a,b)=>o.heal?(b.self-a.self):o.any&&(a.self||b.self)?(b.self-a.self):((a.kind==='pc')-(b.kind==='pc')||(a.down-b.down)||(a.out-b.out)||(a.dist??99)-(b.dist??99)));
-  const item=(x,i)=>`${esc(x.n)}${x.self?' (toi)':''}${x.down?' (à terre)':''}<small>${[o.heal?x.hp:x.kind==='pc'?'allié':x.kind==='mon'?'ennemi':'pion',x.dist!=null?`à ${fm(x.dist)} m`:'',x.rnote].filter(Boolean).join(' · ')}</small>`;
+  const item=(x,i)=>`${esc(x.n)}${x.self?' (toi)':''}${x.down?' (à terre)':''}<small>${[o.heal?x.hp:x.kind==='pc'?'allié':x.kind==='mon'?'ennemi':'pion',x.dist!=null?`à ${fm(x.dist)} m`:'',x.off?'pas sur la carte':'',x.rnote].filter(Boolean).join(' · ')}</small>`;
   const rl=o.range?(o.range.spell!==undefined?(o.range.spell==null?'portée illimitée':o.range.spell<=1.5?'portée : contact (1,5 m)':`portée : ${fm(o.range.spell)} m${o.range.area?' (zone comprise)':''}`):rangeLabel(o.range)):'';
   const noPos=o.range&&!myTok()&&me.role!=='mj'?'<br><span class="mut">Place ton pion sur la carte pour que la portée soit vérifiée.</span>':'';
   const dis=x=>x.out?' disabled aria-disabled="true" style="opacity:.45"':'';
