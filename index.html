@@ -140,9 +140,10 @@ button:disabled{opacity:.35;cursor:not-allowed}
 
 /* Table de jeu */
 #mapWrap{position:relative;display:grid;gap:8px;align-content:start}
-.mapView{position:relative;width:100%;aspect-ratio:20/12;overflow:auto;display:flex;border-radius:10px;scrollbar-width:thin;overscroll-behavior:contain}
-.mapView>.board{flex:none;margin:auto;width:100%}
-.mapView.pan{cursor:grabbing}.mapView.canpan .board:not(.edit){cursor:grab}
+.mapView{position:relative;width:100%;aspect-ratio:20/12;overflow:hidden;border-radius:10px;overscroll-behavior:contain;touch-action:none}
+.mapView>.board{position:absolute;inset:0;aspect-ratio:auto;width:auto}
+.board:not(.edit){cursor:grab}.mapView.pan .board{cursor:grabbing}
+.board.tiny .tok b{display:none}.board.tiny .tok span{border-width:1px}
 .mapctl{position:absolute;right:8px;bottom:8px;z-index:12;display:flex;gap:4px;background:color-mix(in srgb,var(--panel) 88%,transparent);padding:4px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .mapctl button{min-height:34px;min-width:34px;padding:4px 8px}
 #zTxt{min-width:64px;font-variant-numeric:tabular-nums}
@@ -153,17 +154,17 @@ body.mapfull .mapctl{right:18px;bottom:18px}
 @container (max-width:520px){#bFull span{display:none}}
 .board{position:relative;aspect-ratio:20/12;background-color:var(--board);border-radius:10px;overflow:hidden;touch-action:none;
 background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradient(90deg,var(--gridl) 1px,transparent 1px);background-size:5% calc(100%/12)}
-.tok{position:absolute;width:5%;height:calc(100%/12);display:grid;place-items:center;cursor:grab;user-select:none;touch-action:none}
+.tok{position:absolute;width:32px;height:32px;display:grid;place-items:center;cursor:grab;user-select:none;touch-action:none}
 .tok span{width:84%;height:84%;flex:none;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:clamp(9px,1.3vw,14px);border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 4px rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .tok.drag{cursor:grabbing;z-index:5}
 .tok b{position:absolute;top:100%;font-size:11px;white-space:nowrap;background:rgba(0,0,0,.6);color:#fff;padding:0 4px;border-radius:4px;pointer-events:none}
-.terrain{position:absolute;inset:0;display:grid;grid-template-columns:repeat(20,minmax(0,1fr));grid-template-rows:repeat(12,minmax(0,1fr));pointer-events:none}
+.terrain{position:absolute;inset:0;pointer-events:none;overflow:hidden}.terrain i{position:absolute;display:block}
 .terrain i.w{background:light-dark(#4b414a,#0a080c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,255,255,.12)}
-.terrain i.o{background:repeating-linear-gradient(45deg,#8d6b44 0 4px,#6f5234 4px 8px);border-radius:28%;margin:10%;box-shadow:0 2px 3px rgba(0,0,0,.35)}
+.terrain i.o{background:repeating-linear-gradient(45deg,#8d6b44 0 4px,#6f5234 4px 8px);border-radius:28%;transform:scale(.8);box-shadow:0 2px 3px rgba(0,0,0,.35)}
 .terrain.reach i.r{background:color-mix(in srgb,#2f9e57 30%,transparent);box-shadow:inset 0 0 0 1px rgba(47,158,87,.55)}
 #combatBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--red) 12%,var(--panel));border:1px solid var(--line);font-size:14px}
 #combatBar.hide{display:none}#combatBar.me{outline:2px solid var(--gold)}
-.board.edit{cursor:crosshair;outline:3px dashed var(--gold);outline-offset:2px}
+.board.edit{cursor:crosshair;outline:3px dashed var(--gold);outline-offset:-3px}
 .board.edit .tok{pointer-events:none;opacity:.55}
 .edtools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .edtools .on{background:var(--gold);border-color:var(--gold);color:#22160a}
@@ -307,8 +308,9 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
         </div>
         <div class="mapctl" id="mapCtl" role="toolbar" aria-label="Zoom de la carte">
           <button type="button" data-z="out" title="Dézoomer" aria-label="Dézoomer">−</button>
-          <button type="button" data-z="fit" id="zTxt" title="Revenir à la taille normale">100 %</button>
+          <button type="button" data-z="fit" id="zTxt" title="Revenir au zoom normal">100 %</button>
           <button type="button" data-z="in" title="Zoomer" aria-label="Zoomer">+</button>
+          <button type="button" data-z="center" title="Recentrer sur ton pion ou sur le groupe" aria-label="Recentrer">⌖</button>
           <button type="button" data-z="full" id="bFull" title="Carte en plein écran">⛶ <span>Plein écran</span></button>
         </div>
       </div>
@@ -1601,39 +1603,50 @@ async function saveNotes(){
 }
 
 /* ---------- Carte et pions ---------- */
-const COLS=20,ROWS=12;
+const COLS=20,ROWS=12; /* ancienne carte fixe, utilisée seulement pour convertir les vieilles parties */
 function renderTools(){
   $('#board').classList.toggle('edit',editing);
   $('#edTools').classList.toggle('hide',!editing);
   if(editing){
-    $('#edTools').innerHTML=`<span class="mut">Peins sur la carte :</span>${[['w','Mur'],['o','Obstacle'],['.','Gomme']].map(([k,n])=>`<button type="button" data-tool="${k}" class="${tool===k?'on':''}">${n}</button>`).join('')}<button type="button" id="bMapClear">Tout effacer</button>`;
+    $('#edTools').innerHTML=`<span class="mut">Peins sur la carte :</span>${[['w','Mur'],['o','Obstacle'],['.','Gomme'],['pan','✋ Se déplacer']].map(([k,n])=>`<button type="button" data-tool="${k}" class="${tool===k?'on':''}">${n}</button>`).join('')}<button type="button" id="bMapClear">Tout effacer</button><span class="mut" style="font-size:12px">Clic droit ou molette enfoncée : se déplacer aussi.</span>`;
     $('#edTools').onclick=e=>{const b=e.target.closest('button');if(!b)return;
       if(b.dataset.tool){tool=b.dataset.tool;renderTools()}
-      else if(b.id==='bMapClear'){if(b.dataset.ok){mapEdit='.'.repeat(COLS*ROWS);renderTerrain();saveMap();b.textContent='Tout effacer';delete b.dataset.ok}else{b.dataset.ok=1;b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){b.textContent='Tout effacer';delete b.dataset.ok}},3000)}}};
+      else if(b.id==='bMapClear'){if(b.dataset.ok){mapEdit=new Map();renderTerrain();saveMap();b.textContent='Tout effacer';delete b.dataset.ok}else{b.dataset.ok=1;b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){b.textContent='Tout effacer';delete b.dataset.ok}},3000)}}};
   }
   $('#boardTools').innerHTML=me.role==='mj'
     ?(editing?`<button type="button" class="pri" id="bEdit">Terminer l’édition</button>`:`<button type="button" class="gold" id="bEdit">Éditer la carte</button><input id="tokN" placeholder="Nom du pion" maxlength="20" style="width:140px"><button type="button" id="bTokAdd">Ajouter un pion</button><button type="button" id="bClearLog">Vider le journal</button>`)
-    :`<span class="mut">Fais glisser ton pion sur la carte</span>`;
+    :`<span class="mut">Fais glisser ton pion · glisse le fond pour explorer la carte</span>`;
   if(me.role==='mj'){
-    $('#bEdit').onclick=async()=>{if(editing){editing=false;await flushMap();mapEdit=null}else{editing=true;mapEdit=mapStr()}renderTools();renderTerrain()};
+    $('#bEdit').onclick=async()=>{if(editing){editing=false;await flushMap();mapEdit=null}else{editing=true;mapEdit=new Map(cells())}renderTools();renderTerrain()};
     if(editing)return;
     $('#bTokAdd').onclick=()=>{const n=$('#tokN').value.trim();if(!n)return toast('Donne un nom au pion.');addToken(n,COLORS[S.tokens.size%COLORS.length]);$('#tokN').value=''};
     $('#bClearLog').onclick=async()=>{const s=await db.collection(`games/${me.code}/log`).get().catch(()=>null);if(!s)return;for(const x of s.docs)await db.collection(`games/${me.code}/log`).doc(x.id).delete().catch(()=>{});toast('Journal vidé.')};
   }
 }
 let editing=false,mapEdit=null,tool='w',painting=false,mapSaving=null;
-function mapStr(){const m=mapEdit??S.game?.map??'';return typeof m==='string'&&m.length===COLS*ROWS?m:'.'.repeat(COLS*ROWS)}
-function renderTerrain(){
-  let T=$('#board .terrain');
-  if(!T){T=document.createElement('div');T.className='terrain';T.innerHTML='<i></i>'.repeat(COLS*ROWS);$('#board').prepend(T)}
-  const m=mapStr();[...T.children].forEach((c,i)=>{const k=m[i]==='w'?'w':m[i]==='o'?'o':'';if(c.className!==k)c.className=k});
+/* Carte infinie : les murs sont stockés case par case, "x,y,t;x,y,t;…" */
+let wallCache={k:null,m:new Map()};
+const serWalls=m=>[...m].map(([k,t])=>k+','+t).join(';');
+function cells(){
+  if(mapEdit)return mapEdit;
+  const g=S.game||{},k=g.walls!=null?'w:'+g.walls:'m:'+(g.map||'');
+  if(wallCache.k===k)return wallCache.m;
+  const m=new Map();
+  if(g.walls!=null){for(const part of String(g.walls).split(';')){const[x,y,t]=part.split(',');if(t==='w'||t==='o')m.set(num(x)+','+num(y),t)}}
+  else if(typeof g.map==='string'&&g.map.length===COLS*ROWS){[...g.map].forEach((ch,i)=>{if(ch==='w'||ch==='o')m.set((i%COLS)+','+Math.floor(i/COLS),ch)})}
+  wallCache={k,m};return m;
 }
-const blocked=(x,y)=>/[wo]/.test(mapStr()[y*COLS+x]||'');
-function cellAt(e){const r=$('#board').getBoundingClientRect();return{x:Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-r.left)/r.width*COLS))),y:Math.max(0,Math.min(ROWS-1,Math.floor((e.clientY-r.top)/r.height*ROWS)))}}
-function paintAt(e){const{x,y}=cellAt(e),i=y*COLS+x,m=mapStr();if(m[i]===tool)return;mapEdit=m.slice(0,i)+tool+m.slice(i+1);renderTerrain()}
-async function saveMap(){const m=mapEdit;if(!m)return;mapSaving=W(db.doc(`games/${me.code}`).update({map:m})).catch(()=>{});await mapSaving}
-async function flushMap(){if(mapSaving)await mapSaving;if(mapEdit&&mapEdit!==S.game?.map)await saveMap()}
-function freeCell(){for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(!blocked(x,y)&&![...S.tokens.values()].some(t=>t.x===x&&t.y===y))return{x,y};return{x:0,y:0}}
+const blocked=(x,y)=>{const t=cells().get(x+','+y);return t==='w'||t==='o'};
+function renderTerrain(){scheduleView()}
+function cellAt(e){const r=$('#board').getBoundingClientRect(),c=cs(),L=camLeft();return{x:Math.floor(L.x+(e.clientX-r.left)/c),y:Math.floor(L.y+(e.clientY-r.top)/c)}}
+function paintAt(e){const{x,y}=cellAt(e),k=x+','+y,m=mapEdit||(mapEdit=new Map(cells()));
+  if(tool==='.'){if(!m.has(k))return;m.delete(k)}else{if(m.get(k)===tool)return;m.set(k,tool)}renderTerrain()}
+async function saveMap(){if(!mapEdit)return;const s=serWalls(mapEdit);mapSaving=W(db.doc(`games/${me.code}`).update({walls:s})).catch(()=>{});await mapSaving}
+async function flushMap(){if(mapSaving)await mapSaving;if(mapEdit&&(S.game?.walls==null||serWalls(mapEdit)!==S.game.walls))await saveMap()}
+function freeCell(){
+  const cx=Math.floor(cam.x),cy=Math.floor(cam.y),occ=new Set([...S.tokens.values()].map(t=>num(t.x)+','+num(t.y)));
+  for(let r=0;r<60;r++)for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=cx+dx,y=cy+dy;if(!blocked(x,y)&&!occ.has(x+','+y))return{x,y}}
+  return{x:cx,y:cy}}
 function addToken(label,color,ref=''){const{x,y}=freeCell();W(db.collection(`games/${me.code}/tokens`).add({label,color,x,y,owner:me.name,ref,ts:Date.now()})).catch(()=>{})}
 function placeToken(){
   const c=local();
@@ -1652,86 +1665,111 @@ function renderBoard(){
     el.querySelector('span').textContent=ini(t.label);el.querySelector('span').style.background=/^#[0-9a-f]{3,6}$/i.test(t.color)?t.color:'#555';
     el.querySelector('b').textContent=t.label;el.title=t.label+(me.role==='mj'?' (double-clic pour retirer)':'');
     {const I=ini0(),cr=I.list.find(x=>x.id===I.cur)?.ref;el.classList.toggle('turn',!!cr&&t.ref===cr)}
-    if(dragging?.id!==id){el.style.left=(num(t.x)*100/COLS)+'%';el.style.top=(num(t.y)*100/ROWS)+'%'}
   }
-  sizeTokens();renderCombat();
+  renderCombat();renderView();
 }
-function sizeTokens(){const B=$('#board'),r=B.getBoundingClientRect();if(!r.width)return;
-  const d=Math.floor(Math.min(r.width/COLS,r.height/ROWS)*0.84);
-  for(const sp of B.querySelectorAll('.tok span')){sp.style.width=d+'px';sp.style.height=d+'px';sp.style.fontSize=Math.max(9,Math.round(d*0.4))+'px'}}
-const boardRO=new ResizeObserver(sizeTokens);boardRO.observe($('#board'));
+const sizeTokens=()=>scheduleView();
 const canMove=t=>me.role==='mj'||t.owner===me.name||t.ref===me.charId;
+
+/* ---------- Vue de la carte : caméra, zoom, plein écran ---------- */
+let cam={x:10,y:6},zoom=1,camInit=false,panning=null,pinch=null,viewRAF=0,reachMap=null;const ptrs=new Map();
+const CS0=32,ZMIN=.2,ZMAX=4,cs=()=>CS0*zoom;
+function viewSize(){const V=$('#mapView');return{w:V.clientWidth,h:V.clientHeight}}
+function camLeft(){const{w,h}=viewSize(),c=cs();return{x:cam.x-w/c/2,y:cam.y-h/c/2}}
+function scheduleView(){if(!viewRAF)viewRAF=requestAnimationFrame(()=>{viewRAF=0;renderView()})}
+function centerOn(auto){
+  const toks=[...S.tokens.values()],mine=me?.role==='pj'&&toks.find(t=>t.ref===me.charId);
+  let pts=mine?[mine]:toks.map(t=>({x:num(t.x),y:num(t.y)}));
+  if(!pts.length){const m=cells();pts=[...m.keys()].slice(0,500).map(k=>{const[x,y]=k.split(',').map(Number);return{x,y}})}
+  if(!pts.length){cam={x:10,y:6};if(!auto)scheduleView();return}
+  const xs=pts.map(p=>num(p.x)),ys=pts.map(p=>num(p.y));cam={x:(Math.min(...xs)+Math.max(...xs))/2+.5,y:(Math.min(...ys)+Math.max(...ys))/2+.5};if(!auto)scheduleView();
+}
+function renderView(){
+  const B=$('#board'),V=$('#mapView');if(!B||!V||!V.clientWidth||!me)return;
+  if(!camInit&&(S.tokens.size||S.game)){camInit=true;centerOn(true)}
+  const c=cs(),L=camLeft(),{w,h}=viewSize();
+  B.style.backgroundSize=`${c}px ${c}px`;B.style.backgroundPosition=`${-L.x*c}px ${-L.y*c}px`;
+  B.classList.toggle('tiny',c<18);
+  const x0=Math.floor(L.x)-1,y0=Math.floor(L.y)-1,x1=Math.ceil(L.x+w/c)+1,y1=Math.ceil(L.y+h/c)+1;
+  const cellHtml=(x,y,cls)=>`<i class="${cls}" style="left:${((x-L.x)*c).toFixed(1)}px;top:${((y-L.y)*c).toFixed(1)}px;width:${c.toFixed(1)}px;height:${c.toFixed(1)}px"></i>`;
+  let T=B.querySelector('.terrain.walls');if(!T){T=document.createElement('div');T.className='terrain walls';B.prepend(T)}
+  let R=B.querySelector('.terrain.reach');if(!R){R=document.createElement('div');R.className='terrain reach';T.after(R)}
+  let h1='';for(const[k,t]of cells()){const i=k.indexOf(','),x=+k.slice(0,i),y=+k.slice(i+1);if(x<x0||x>x1||y<y0||y>y1)continue;h1+=cellHtml(x,y,t)}
+  T.innerHTML=h1;
+  let h2='';if(reachMap)for(const[k,dd]of reachMap){if(!dd)continue;const i=k.indexOf(','),x=+k.slice(0,i),y=+k.slice(i+1);if(x<x0||x>x1||y<y0||y>y1)continue;h2+=cellHtml(x,y,'r')}
+  R.innerHTML=h2;
+  const d=Math.max(10,Math.floor(c*.84));
+  for(const el of B.querySelectorAll('.tok')){const t=S.tokens.get(el.dataset.id);if(!t)continue;
+    const dr=dragging?.id===el.dataset.id&&dragging.x!=null,x=dr?dragging.x:num(t.x),y=dr?dragging.y:num(t.y);
+    el.style.left=((x-L.x)*c)+'px';el.style.top=((y-L.y)*c)+'px';el.style.width=c+'px';el.style.height=c+'px';
+    const sp=el.firstChild;sp.style.width=d+'px';sp.style.height=d+'px';sp.style.fontSize=Math.max(7,Math.round(d*.4))+'px'}
+  $('#zTxt').textContent=Math.round(zoom*100)+' %';
+}
+function setZoom(z,ax,ay){const{w,h}=viewSize();if(ax==null){ax=w/2;ay=h/2}
+  const c0=cs(),L=camLeft(),wx=L.x+ax/c0,wy=L.y+ay/c0;zoom=Math.max(ZMIN,Math.min(ZMAX,z));const c1=cs();
+  cam={x:wx-ax/c1+w/c1/2,y:wy-ay/c1+h/c1/2};scheduleView()}
+const applyZoom=()=>scheduleView();
+function setFull(on){
+  document.body.classList.toggle('mapfull',on);
+  $('#bFull').innerHTML=on?'✕ <span>Quitter le plein écran</span>':'⛶ <span>Plein écran</span>';$('#bFull').title=on?'Quitter le plein écran (Échap)':'Carte en plein écran';
+  if(on){document.documentElement.requestFullscreen?.().catch(()=>{})}else if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+  scheduleView();
+}
+$('#mapCtl').addEventListener('click',e=>{const b=e.target.closest('button[data-z]');if(!b)return;const z=b.dataset.z;
+  if(z==='in')setZoom(zoom*1.25);else if(z==='out')setZoom(zoom/1.25);else if(z==='fit')setZoom(1);else if(z==='center')centerOn(false);else if(z==='full')setFull(!document.body.classList.contains('mapfull'))});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('mapfull'))setFull(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('mapfull')&&!$('#spop')&&!$('#wiz'))setFull(false)});
+$('#mapView').addEventListener('wheel',e=>{e.preventDefault();const r=$('#mapView').getBoundingClientRect();
+  const trackpadPan=!e.ctrlKey&&(Math.abs(e.deltaX)>0||(e.deltaMode===0&&Math.abs(e.deltaY)<40));
+  if(trackpadPan){const c=cs();cam={x:cam.x+e.deltaX/c,y:cam.y+e.deltaY/c};scheduleView();return}
+  setZoom(zoom*Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)*(e.deltaMode===1?33:1)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+new ResizeObserver(()=>scheduleView()).observe($('#mapView'));
+$('#board').addEventListener('contextmenu',e=>e.preventDefault());
+// pincer à deux doigts
+$('#mapView').addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2&&!dragging){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:zoom,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,cam:{...cam}};panning=null;painting=false;$('#mapView').classList.remove('pan')}},true);
+$('#mapView').addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()],r=$('#mapView').getBoundingClientRect(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    const c0=cs();cam={x:cam.x-(mx-pinch.mx)/c0,y:cam.y-(my-pinch.my)/c0};pinch.mx=mx;pinch.my=my;
+    setZoom(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,mx-r.left,my-r.top)}},true);
+const ptrEnd=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};
+$('#mapView').addEventListener('pointerup',ptrEnd,true);$('#mapView').addEventListener('pointercancel',ptrEnd,true);
+const visFrac=()=>({x0:0,w:100,y0:0,h:100});
+
 $('#board').addEventListener('pointerdown',e=>{
-  if(editing){painting=true;$('#board').setPointerCapture(e.pointerId);paintAt(e);return}
-  const el=e.target.closest('.tok');
-  if(!el){if(pinch)return;const V=$('#mapView');if(V.classList.contains('canpan')){panning={x:e.clientX,y:e.clientY,sl:V.scrollLeft,st:V.scrollTop,id:e.pointerId};V.classList.add('pan');$('#board').setPointerCapture(e.pointerId)}return}
   if(pinch)return;
+  const el=e.target.closest('.tok');
+  const wantPan=e.button===1||e.button===2||(editing&&tool==='pan')||(!editing&&!el);
+  if(wantPan){panning={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,id:e.pointerId};$('#mapView').classList.add('pan');$('#board').setPointerCapture(e.pointerId);return}
+  if(editing){painting=true;$('#board').setPointerCapture(e.pointerId);paintAt(e);return}
   const t=S.tokens.get(el.dataset.id);if(!t)return;
   if(!canMove(t))return toast('Seul le MJ peut déplacer ce pion.');
   if(me.role!=='mj'&&inCombat()&&ini0().tpt){const ce=curEntry();if(!(ce&&t.ref&&t.ref===ce.ref))return toast(`Ce n’est pas ton tour : au tour de ${ce?.n||'quelqu’un d’autre'}.`)}
   dragging={id:el.dataset.id,el};el.classList.add('drag');el.setPointerCapture(e.pointerId);
 });
 $('#board').addEventListener('pointermove',e=>{
+  if(pinch){if(dragging){const d0=dragging;dragging=null;d0.el.classList.remove('drag');scheduleView()}return}
+  if(panning){if(e.pointerId!==panning.id)return;const c=cs();cam={x:panning.cx-(e.clientX-panning.x)/c,y:panning.cy-(e.clientY-panning.y)/c};scheduleView();return}
   if(painting){paintAt(e);return}
-  if(panning){if(pinch||e.pointerId!==panning.id)return;const V=$('#mapView');V.scrollLeft=panning.sl-(e.clientX-panning.x);V.scrollTop=panning.st-(e.clientY-panning.y);return}
-  if(!dragging)return;if(pinch){const d0=dragging;dragging=null;d0.el.classList.remove('drag');renderBoard();return}const r=$('#board').getBoundingClientRect();
-  const x=Math.max(0,Math.min(COLS-1,Math.floor((e.clientX-r.left)/r.width*COLS))),y=Math.max(0,Math.min(ROWS-1,Math.floor((e.clientY-r.top)/r.height*ROWS)));
-  dragging.x=x;dragging.y=y;dragging.el.style.left=(x*100/COLS)+'%';dragging.el.style.top=(y*100/ROWS)+'%';
+  if(!dragging)return;const{x,y}=cellAt(e);
+  if(dragging.x!==x||dragging.y!==y){dragging.x=x;dragging.y=y;scheduleView()}
 });
 const drop=()=>{
-  if(painting){painting=false;saveMap();return}
   if(panning){panning=null;$('#mapView').classList.remove('pan');return}
+  if(painting){painting=false;saveMap();return}
   if(!dragging)return;const{id,el,x,y}=dragging;dragging=null;el.classList.remove('drag');
   if(x!=null&&me.role!=='mj'&&blocked(x,y)){toast('Impossible : il y a un mur ou un obstacle sur cette case.');renderBoard();return}
   if(x!=null&&inCombat()){const ce=curEntry(),t=S.tokens.get(id);
     if(ce&&t&&t.ref&&t.ref===ce.ref&&(x!==num(t.x)||y!==num(t.y))){
-      const dist=reach(num(t.x),num(t.y),COLS*ROWS).get(x+','+y),left=moveBudget();
+      const cheb=Math.max(Math.abs(x-num(t.x)),Math.abs(y-num(t.y))),left=moveBudget();
+      const dist=cheb>60?cheb:reach(num(t.x),num(t.y),cheb+20).get(x+','+y);
       if(dist==null&&me.role!=='mj'){toast('Case inaccessible : le chemin est bloqué.');renderBoard();return}
       if(dist!=null&&dist>left&&me.role!=='mj'){toast(`Trop loin : il te reste ${fm(Math.max(0,left)*SQ)} m de déplacement.`);renderBoard();return}
       const I=ini0();setInit({...I,used:num(I.used)+(dist??0)})}}
-  if(x!=null)W(db.doc(`games/${me.code}/tokens/${id}`).update({x,y})).catch(()=>renderBoard());
+  if(x!=null){const t=S.tokens.get(id);if(t){t.x=x;t.y=y}scheduleView();W(db.doc(`games/${me.code}/tokens/${id}`).update({x,y})).catch(()=>renderBoard())}
 };
 $('#board').addEventListener('pointerup',drop);$('#board').addEventListener('pointercancel',drop);
 $('#board').addEventListener('dblclick',e=>{const el=e.target.closest('.tok');if(el&&me.role==='mj')W(db.doc(`games/${me.code}/tokens/${el.dataset.id}`).delete()).catch(()=>{})});
-
-/* ---------- Zoom et plein écran ---------- */
-let zoom=1,panning=null;const ptrs=new Map();let pinch=null;
-const ZMIN=.5,ZMAX=4;
-function applyZoom(ax,ay){
-  const V=$('#mapView'),B=$('#board');if(!V||!B)return;
-  const vw=V.clientWidth,vh=V.clientHeight;if(!vw)return;
-  const fit=Math.min(vw,vh*COLS/ROWS),oldW=B.offsetWidth||fit;
-  if(ax==null){ax=vw/2;ay=vh/2}
-  const fx=(V.scrollLeft+ax-B.offsetLeft)/oldW,fy=(V.scrollTop+ay-B.offsetTop)/(B.offsetHeight||oldW*ROWS/COLS);
-  const w=Math.round(fit*zoom);B.style.width=w+'px';
-  V.scrollLeft=fx*w+B.offsetLeft-ax;V.scrollTop=fy*B.offsetHeight+B.offsetTop-ay;
-  $('#zTxt').textContent=Math.round(zoom*100)+' %';
-  V.classList.toggle('canpan',V.scrollWidth>V.clientWidth+1||V.scrollHeight>V.clientHeight+1);
-}
-function setZoom(z,ax,ay){zoom=Math.max(ZMIN,Math.min(ZMAX,z));applyZoom(ax,ay)}
-function setFull(on){
-  document.body.classList.toggle('mapfull',on);
-  $('#bFull').innerHTML=on?'✕ <span>Quitter le plein écran</span>':'⛶ <span>Plein écran</span>';$('#bFull').title=on?'Quitter le plein écran (Échap)':'Carte en plein écran';
-  if(on){zoom=1;document.documentElement.requestFullscreen?.().catch(()=>{})}else if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
-  requestAnimationFrame(()=>applyZoom());
-}
-$('#mapCtl').addEventListener('click',e=>{const b=e.target.closest('button[data-z]');if(!b)return;const z=b.dataset.z;
-  if(z==='in')setZoom(zoom*1.25);else if(z==='out')setZoom(zoom/1.25);else if(z==='fit')setZoom(1);else if(z==='full')setFull(!document.body.classList.contains('mapfull'))});
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('mapfull'))setFull(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('mapfull')&&!$('#spop')&&!$('#wiz'))setFull(false)});
-$('#mapView').addEventListener('wheel',e=>{if(!e.ctrlKey&&!document.body.classList.contains('mapfull'))return;e.preventDefault();
-  const r=$('#mapView').getBoundingClientRect();setZoom(zoom*Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)),e.clientX-r.left,e.clientY-r.top)},{passive:false});
-new ResizeObserver(()=>applyZoom()).observe($('#mapView'));
-// pincer à deux doigts
-$('#mapView').addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(ptrs.size===2&&!dragging&&!painting){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:zoom};panning=null;$('#mapView').classList.remove('pan')}},true);
-$('#mapView').addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()],r=$('#mapView').getBoundingClientRect();setZoom(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top)}},true);
-const ptrEnd=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};
-$('#mapView').addEventListener('pointerup',ptrEnd,true);$('#mapView').addEventListener('pointercancel',ptrEnd,true);
-function visFrac(){const V=$('#mapView'),B=$('#board');if(!V||!B||!B.offsetWidth)return{x0:0,w:100,y0:0,h:100};
-  const x0=Math.max(0,V.scrollLeft-B.offsetLeft)/B.offsetWidth,y0=Math.max(0,V.scrollTop-B.offsetTop)/B.offsetHeight;
-  return{x0:x0*100,w:Math.min(1,V.clientWidth/B.offsetWidth)*100,y0:y0*100,h:Math.min(1,V.clientHeight/B.offsetHeight)*100}}
 
 /* ---------- Combat ---------- */
 const SQ=1.5,fm=v=>String(Math.round(v*10)/10).replace('.',',');
@@ -1745,17 +1783,15 @@ function moveBudget(){const e=curEntry();if(!e)return 0;const I=ini0();return Ma
 function reach(sx,sy,max){const D=new Map([[sx+','+sy,0]]),q=[[sx,sy]];
   while(q.length){const[x,y]=q.shift(),dd=D.get(x+','+y);if(dd>=max)continue;
     for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;
-      if(nx<0||ny<0||nx>=COLS||ny>=ROWS||blocked(nx,ny))continue;
+      if(blocked(nx,ny))continue;
       if(dx&&dy&&(blocked(x+dx,y)||blocked(x,y+dy)))continue;
       const k=nx+','+ny;if(!D.has(k)){D.set(k,dd+1);q.push([nx,ny])}}}
   return D}
 function renderCombat(){
   const bar=$('#combatBar'),B=$('#board');if(!bar||!me||!B)return;
-  let L=B.querySelector('.reach');
-  if(!L){L=document.createElement('div');L.className='terrain reach';L.innerHTML='<i></i>'.repeat(COLS*ROWS);const T=B.querySelector('.terrain');T?T.after(L):B.prepend(L)}
   const I=ini0(),e=curEntry(),on=inCombat(),ct=on?curTok():null,mine=!!ct&&(me.role==='mj'||ct.t.ref===me.charId);
   const left=on?Math.max(0,moveBudget()):0,R=mine&&!editing&&left>0?reach(num(ct.t.x),num(ct.t.y),left):null;
-  [...L.children].forEach((c,i)=>{const k=(i%COLS)+','+Math.floor(i/COLS),v=!!R&&R.get(k)>0;if(c.classList.contains('r')!==v)c.classList.toggle('r',v)});
+  reachMap=R;
   if(!on){bar.classList.add('hide');bar.innerHTML='';return}
   const my=!!e.ref&&e.ref===me.charId,can=my||me.role==='mj',sp=speedOf(e.ref)*(I.dash?2:1);
   bar.classList.remove('hide');bar.classList.toggle('me',my);
