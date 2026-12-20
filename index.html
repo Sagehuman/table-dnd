@@ -1145,6 +1145,7 @@ function buildSheet(){
         lastAtk={i,tg,hit,crit:r.nat===20,ts:Date.now()};
         await new Promise(z=>setTimeout(z,1200));
         if(tg&&(hit!==null||r.nat===20||r.nat===1))sysLog(`${short} de ${c.name} sur ${tg.n} : ${r.nat===20?'COUP CRITIQUE ! 💥':r.nat===1?'échec critique, raté.':hit?'touché !':'raté.'}`);
+        if(tg&&(hit||r.nat===20))lastHit={tg,crit:r.nat===20,ts:Date.now(),i};
         if(tg&&(hit||r.nat===20)&&hit!==null&&String(a.d||'').trim()){lastAtk=null;await new Promise(z=>setTimeout(z,500));
           const dm=await roll(`${c.name} · dégâts : ${short} → ${tg.n}${r.nat===20?' (critique)':''}`,r.nat===20?critF(a.d):a.d);
           if(dm){await new Promise(z=>setTimeout(z,1200));applyDmg(tg,dm.total)}return}
@@ -1156,6 +1157,7 @@ function buildSheet(){
     else if(ds.pip){const sl=structuredClone(c.slots||{}),l=ds.pip,m=num(sl[l]?.m);let u=num(sl[l]?.u);u=ds.on==='1'?Math.min(m,u+1):Math.max(0,u-1);sl[l]={m,u};queue({slots:sl});renderSlots({slots:sl})}
     else if(ds.cast!=null){if(notMyTurn())return;const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l);
       const wOn=x.w!==''&&x.w!=null&&(c.attacks||[])[num(x.w)],K=wOn?null:spellKind(x);
+      if(wOn&&String(x.d||'').trim()&&num(x.l)>0)return smiteFlow(b,c,x);
       const doRoll=(lvl,tn='')=>{if(NOROLL.has(x.n)&&!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}${tn?' → '+tn:''}`,F.f)};
       const effect=(lvl,tgs)=>{if(K&&String(x.d||'').trim()&&tgs&&tgs.length)spellEffect(c,x,lvl,tgs);else{const tn=tgs&&tgs.length?tgs.map(t=>t.self?'lui-même':t.n).join(', '):'';if(tn)setTimeout(()=>sysLog(`${c.name} cible ${tn} avec ${x.n}.`),300);setTimeout(()=>doRoll(lvl,tn),tn?700:0)}};
       const tgFor=()=>wOn?Promise.resolve(false):K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):pickTargets(b,x.n,{multi:true,any:true,range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:false,area:AREA_SP.has(x.n)}:null});
@@ -1934,7 +1936,34 @@ async function spellEffect(c,x,lvl,tgs){
         applyDmg(tg,amt,` (sauvegarde ${sv} contre DD ${dc} : ${ok?'réussie, moitié des dégâts':'ratée'})`)}
       else sysLog(`${tg.n} doit faire une sauvegarde de ${ABS[K.ab]} DD ${dc} : ${dm.total} dégâts si ratée, ${K.half?'moitié':'aucun'} si réussie.`)}}
 }
-let lastAtk=null;
+let lastAtk=null,lastHit=null;
+async function smiteFlow(b,c,x){
+  const l=num(x.l),wi=num(x.w),a=(c.attacks||[])[wi];if(!a)return;const short=a.n.replace(/ \(.*/,''),wait=ms=>new Promise(z=>setTimeout(z,ms));
+  const recent=lastHit&&Date.now()-lastHit.ts<120000&&lastHit.tg?lastHit:null;let mode='new';
+  if(recent){const v=await popMenu(b,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(x.n)}</b> : comment l’utiliser ?</p>
+    <div class="lst"><button type="button" data-v="last">Sur ta dernière touche : ${esc(recent.tg.n)}<small>ajoute seulement les dés du sort${recent.crit?' (critique : dés doublés)':''}</small></button>
+    <button type="button" data-v="new">Nouvelle attaque : ${esc(short)} + ${esc(x.n)}<small>jet d’attaque, puis arme + sort si ça touche</small></button></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" data-v="x">Annuler</button></div>`);
+    if(v==null||v==='x')return;mode=v}
+  const use=await askLevel(b,c,x,true);if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
+  let tg=null,crit=false;
+  if(mode==='last'){tg=recent.tg;crit=recent.crit}
+  else{
+    const R=weaponRange(a);tg=await pickTarget(b,`${short} + ${x.n}`,{range:R});if(tg===null)return;
+    if(tg){const bo=num(String(a.b).replace(/\s/g,'')),why=tg.dis?(tg.rnote.includes('longue')?' · longue portée':' · ennemi au contact'):'';
+      const r=await roll(`${c.name} · attaque : ${short}${tg.thrown?' (lancer)':''} → ${tg.n} (${x.n})${why}`,'1d20'+(bo?sign(bo):''),advMix(tg.dis));if(!r)return;
+      const hit=tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;crit=r.nat===20;await wait(1200);
+      if(hit===false||r.nat===1){sysLog(`${short} de ${c.name} sur ${tg.n} : ${r.nat===1?'échec critique, raté.':'raté.'} Le ${x.n} n’est pas utilisé.`);toast('Raté… L’emplacement de sort n’est pas dépensé.');return}
+      sysLog(`${short} de ${c.name} sur ${tg.n} : ${crit?'COUP CRITIQUE ! 💥':hit?'touché !':'résultat '+r.total+', le MJ dit si ça touche.'}`);await wait(400)}}
+  const cc=local(),sl=structuredClone(cc.slots||{});if(num(sl[use]?.m)-num(sl[use]?.u)<=0)return toast('Plus d’emplacement de ce niveau.');
+  sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
+  sysLog(`${cc.name} utilise ${x.n} (emplacement de niveau ${use})${tg?' sur '+tg.n:''}.`);await wait(300);
+  let f=mode==='last'?spellFormula(c,{...x,w:''},use).f:spellFormula(c,x,use).f;if(!f)return;if(crit)f=critF(f);
+  const lab=mode==='last'?x.n:`${short} + ${x.n}`;
+  const dm=await roll(`${c.name} · dégâts : ${lab}${use>l?' (niv. '+use+')':''}${tg?' → '+tg.n:''}${crit?' (critique)':''}`,f);
+  if(mode==='last')lastHit=null;
+  if(dm&&tg){await wait(1200);applyDmg(tg,dm.total)}
+}
 const critF=f=>String(f).replace(/(\d*)d(\d+)/g,(m,n,fc)=>(num(n,1)*2)+'d'+fc);
 async function applyDmg(tg,amt,note=''){
   if(!tg||tg.kind!=='mon'||amt<=0)return;const m=S.mons.get(tg.ref);if(!m)return;
