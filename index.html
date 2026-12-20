@@ -163,7 +163,11 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
 .terrain i.o{background:repeating-linear-gradient(45deg,#8d6b44 0 4px,#6f5234 4px 8px);border-radius:28%;transform:scale(.8);box-shadow:0 2px 3px rgba(0,0,0,.35)}
 .terrain.reach i.r{background:color-mix(in srgb,#2f9e57 30%,transparent);box-shadow:inset 0 0 0 1px rgba(47,158,87,.55)}
 #combatBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--red) 12%,var(--panel));border:1px solid var(--line);font-size:14px}
-#combatBar.hide{display:none}#combatBar.me{outline:2px solid var(--gold)}
+#combatBar.hide,#placeBar.hide{display:none}
+#placeBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--gold) 22%,var(--panel));border:2px solid var(--gold);font-size:14px}
+.board.placing,.board.placing .tok{cursor:crosshair}
+.terrain i.ghost{border:2px dashed var(--gold);background:color-mix(in srgb,var(--gold) 25%,transparent);border-radius:50%;box-sizing:border-box}
+.terrain i.ghost.bad{border-color:#c0392b;background:rgba(192,57,43,.25)}#combatBar.me{outline:2px solid var(--gold)}
 .board.edit{cursor:crosshair;outline:3px dashed var(--gold);outline-offset:-3px}
 .board.edit .tok{pointer-events:none;opacity:.55}
 .edtools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -303,6 +307,7 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
       <div id="mapWrap">
         <div id="combatBar" class="hide" aria-live="polite"></div>
         <div class="edtools hide" id="edTools"></div>
+        <div id="placeBar" class="hide" role="status"></div>
         <div class="mapView" id="mapView">
           <div class="board" id="board" aria-label="Carte quadrillée, faites glisser les pions"></div>
         </div>
@@ -903,7 +908,7 @@ $('#fJoin').addEventListener('submit',async e=>{
   const isGm=(g.data().gm||'').toLowerCase()===name.toLowerCase();
   me={name,code,role:isGm?'mj':'pj'};saveMe();enter();if(isGm)toast('Tu retrouves ta partie en tant que MJ.');
 });
-$('#bQuit').onclick=()=>{unsubs.forEach(u=>u());unsubs=[];me=null;saveMe();$('#app').classList.add('hide');$('#lobby').classList.remove('hide')};
+$('#bQuit').onclick=()=>{if(placing)cancelPlace();unsubs.forEach(u=>u());unsubs=[];me=null;saveMe();$('#app').classList.add('hide');$('#lobby').classList.remove('hide')};
 $('#bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(me.code);toast('Code copié : '+me.code)}catch(e){toast('Code de la partie : '+me.code)}};
 
 /* ---------- Entrée dans la partie ---------- */
@@ -1617,7 +1622,7 @@ function renderTools(){
     ?(editing?`<button type="button" class="pri" id="bEdit">Terminer l’édition</button>`:`<button type="button" class="gold" id="bEdit">Éditer la carte</button><input id="tokN" placeholder="Nom du pion" maxlength="20" style="width:140px"><button type="button" id="bTokAdd">Ajouter un pion</button><button type="button" id="bClearLog">Vider le journal</button>`)
     :`<span class="mut">Fais glisser ton pion · glisse le fond pour explorer la carte</span>`;
   if(me.role==='mj'){
-    $('#bEdit').onclick=async()=>{if(editing){editing=false;await flushMap();mapEdit=null}else{editing=true;mapEdit=new Map(cells())}renderTools();renderTerrain()};
+    $('#bEdit').onclick=async()=>{if(placing)cancelPlace();if(editing){editing=false;await flushMap();mapEdit=null}else{editing=true;mapEdit=new Map(cells())}renderTools();renderTerrain()};
     if(editing)return;
     $('#bTokAdd').onclick=()=>{const n=$('#tokN').value.trim();if(!n)return toast('Donne un nom au pion.');addToken(n,COLORS[S.tokens.size%COLORS.length]);$('#tokN').value=''};
     $('#bClearLog').onclick=async()=>{const s=await db.collection(`games/${me.code}/log`).get().catch(()=>null);if(!s)return;for(const x of s.docs)await db.collection(`games/${me.code}/log`).doc(x.id).delete().catch(()=>{});toast('Journal vidé.')};
@@ -1647,7 +1652,24 @@ function freeCell(){
   const cx=Math.floor(cam.x),cy=Math.floor(cam.y),occ=new Set([...S.tokens.values()].map(t=>num(t.x)+','+num(t.y)));
   for(let r=0;r<60;r++)for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=cx+dx,y=cy+dy;if(!blocked(x,y)&&!occ.has(x+','+y))return{x,y}}
   return{x:cx,y:cy}}
-function addToken(label,color,ref=''){const{x,y}=freeCell();W(db.collection(`games/${me.code}/tokens`).add({label,color,x,y,owner:me.name,ref,ts:Date.now()})).catch(()=>{})}
+let placing=null,ghost=null;
+function addToken(label,color,ref=''){
+  if(editing)return toast('Termine d’abord l’édition de la carte.');
+  placing={label,color,ref};ghost=null;
+  const P=$('#placeBar');P.classList.remove('hide');
+  P.innerHTML=`<span>📍 Clique sur la case où placer <b>${esc(label)}</b>. Tu peux faire glisser la carte pour trouver l’endroit.</span><button type="button" id="bPlaceNo">Annuler</button>`;
+  $('#bPlaceNo').onclick=cancelPlace;$('#board').classList.add('placing');
+  $('#mapView').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function cancelPlace(){placing=null;ghost=null;$('#placeBar').classList.add('hide');$('#board').classList.remove('placing');scheduleView()}
+const occupied=(x,y)=>[...S.tokens.values()].some(t=>num(t.x)===x&&num(t.y)===y);
+function doPlace(x,y){
+  if(!placing)return;
+  if(occupied(x,y))return toast('Il y a déjà un pion sur cette case.');
+  if(blocked(x,y)&&me.role!=='mj')return toast('Impossible : il y a un mur ou un obstacle sur cette case.');
+  const{label,color,ref}=placing;cancelPlace();
+  W(db.collection(`games/${me.code}/tokens`).add({label,color,x,y,owner:me.name,ref,ts:Date.now()})).catch(()=>{});
+}
 function placeToken(){
   const c=local();
   const has=[...S.tokens.values()].some(t=>t.ref===me.charId);
@@ -1697,6 +1719,7 @@ function renderView(){
   let h1='';for(const[k,t]of cells()){const i=k.indexOf(','),x=+k.slice(0,i),y=+k.slice(i+1);if(x<x0||x>x1||y<y0||y>y1)continue;h1+=cellHtml(x,y,t)}
   T.innerHTML=h1;
   let h2='';if(reachMap)for(const[k,dd]of reachMap){if(!dd)continue;const i=k.indexOf(','),x=+k.slice(0,i),y=+k.slice(i+1);if(x<x0||x>x1||y<y0||y>y1)continue;h2+=cellHtml(x,y,'r')}
+  if(placing&&ghost)h2+=cellHtml(ghost.x,ghost.y,'ghost'+(occupied(ghost.x,ghost.y)||(blocked(ghost.x,ghost.y)&&me.role!=='mj')?' bad':''));
   R.innerHTML=h2;
   const d=Math.max(10,Math.floor(c*.84));
   for(const el of B.querySelectorAll('.tok')){const t=S.tokens.get(el.dataset.id);if(!t)continue;
@@ -1718,7 +1741,7 @@ function setFull(on){
 $('#mapCtl').addEventListener('click',e=>{const b=e.target.closest('button[data-z]');if(!b)return;const z=b.dataset.z;
   if(z==='in')setZoom(zoom*1.25);else if(z==='out')setZoom(zoom/1.25);else if(z==='fit')setZoom(1);else if(z==='center')centerOn(false);else if(z==='full')setFull(!document.body.classList.contains('mapfull'))});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('mapfull'))setFull(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('mapfull')&&!$('#spop')&&!$('#wiz'))setFull(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&placing){cancelPlace();return}if(e.key==='Escape'&&document.body.classList.contains('mapfull')&&!$('#spop')&&!$('#wiz'))setFull(false)});
 $('#mapView').addEventListener('wheel',e=>{e.preventDefault();const r=$('#mapView').getBoundingClientRect();
   const trackpadPan=!e.ctrlKey&&(Math.abs(e.deltaX)>0||(e.deltaMode===0&&Math.abs(e.deltaY)<40));
   if(trackpadPan){const c=cs();cam={x:cam.x+e.deltaX/c,y:cam.y+e.deltaY/c};scheduleView();return}
@@ -1739,8 +1762,8 @@ const visFrac=()=>({x0:0,w:100,y0:0,h:100});
 $('#board').addEventListener('pointerdown',e=>{
   if(pinch)return;
   const el=e.target.closest('.tok');
-  const wantPan=e.button===1||e.button===2||(editing&&tool==='pan')||(!editing&&!el);
-  if(wantPan){panning={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,id:e.pointerId};$('#mapView').classList.add('pan');$('#board').setPointerCapture(e.pointerId);return}
+  const wantPan=!!placing||e.button===1||e.button===2||(editing&&tool==='pan')||(!editing&&!el);
+  if(wantPan){panning={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,id:e.pointerId,place:!!placing&&e.button===0};$('#mapView').classList.add('pan');$('#board').setPointerCapture(e.pointerId);return}
   if(editing){painting=true;$('#board').setPointerCapture(e.pointerId);paintAt(e);return}
   const t=S.tokens.get(el.dataset.id);if(!t)return;
   if(!canMove(t))return toast('Seul le MJ peut déplacer ce pion.');
@@ -1749,13 +1772,15 @@ $('#board').addEventListener('pointerdown',e=>{
 });
 $('#board').addEventListener('pointermove',e=>{
   if(pinch){if(dragging){const d0=dragging;dragging=null;d0.el.classList.remove('drag');scheduleView()}return}
+  if(placing&&!panning){const g=cellAt(e);if(!ghost||ghost.x!==g.x||ghost.y!==g.y){ghost=g;scheduleView()}}
   if(panning){if(e.pointerId!==panning.id)return;const c=cs();cam={x:panning.cx-(e.clientX-panning.x)/c,y:panning.cy-(e.clientY-panning.y)/c};scheduleView();return}
   if(painting){paintAt(e);return}
   if(!dragging)return;const{x,y}=cellAt(e);
   if(dragging.x!==x||dragging.y!==y){dragging.x=x;dragging.y=y;scheduleView()}
 });
-const drop=()=>{
-  if(panning){panning=null;$('#mapView').classList.remove('pan');return}
+const drop=e=>{
+  if(panning){const pz=panning;panning=null;$('#mapView').classList.remove('pan');
+    if(pz.place&&e&&e.type==='pointerup'&&Math.hypot(e.clientX-pz.x,e.clientY-pz.y)<8){const{x,y}=cellAt(e);doPlace(x,y)}return}
   if(painting){painting=false;saveMap();return}
   if(!dragging)return;const{id,el,x,y}=dragging;dragging=null;el.classList.remove('drag');
   if(x!=null&&me.role!=='mj'&&blocked(x,y)){toast('Impossible : il y a un mur ou un obstacle sur cette case.');renderBoard();return}
@@ -1768,6 +1793,7 @@ const drop=()=>{
       const I=ini0();setInit({...I,used:num(I.used)+(dist??0)})}}
   if(x!=null){const t=S.tokens.get(id);if(t){t.x=x;t.y=y}scheduleView();W(db.doc(`games/${me.code}/tokens/${id}`).update({x,y})).catch(()=>renderBoard())}
 };
+$('#board').addEventListener('pointerleave',()=>{if(placing&&ghost&&!panning){ghost=null;scheduleView()}});
 $('#board').addEventListener('pointerup',drop);$('#board').addEventListener('pointercancel',drop);
 $('#board').addEventListener('dblclick',e=>{const el=e.target.closest('.tok');if(el&&me.role==='mj')W(db.doc(`games/${me.code}/tokens/${el.dataset.id}`).delete()).catch(()=>{})});
 
