@@ -95,6 +95,7 @@ label{display:block;font-size:13px;color:var(--mut);font-weight:500}
 #spop .lst button{width:100%;text-align:left;min-height:34px;height:auto;margin:1px 0;border:none;background:none;display:block;padding:6px 8px;font-weight:600;line-height:1.25}
 #spop .lst button small{display:block;margin-top:2px}
 @media(hover:hover){#spop .lst button:hover{background:color-mix(in srgb,var(--gold) 18%,transparent)}}
+#spop .lst button[aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 30%,transparent)}#spop .lst button[aria-pressed="true"]::before{content:'✓ '}
 #spop .lst button.hl{background:color-mix(in srgb,var(--gold) 18%,transparent)}
 #spop .lst button small{font-weight:400;opacity:.75}
 #spop .lst button[disabled]{opacity:.45;cursor:default}
@@ -1120,12 +1121,17 @@ function buildSheet(){
       roll(`${c.name} · dégâts : ${short}${tg?' → '+tg.n:''}${la?.crit?' (critique)':''}`,f).then(r=>{if(r&&tg)setTimeout(()=>applyDmg(tg,r.total),1200)})}
     else if(ds.pip){const sl=structuredClone(c.slots||{}),l=ds.pip,m=num(sl[l]?.m);let u=num(sl[l]?.u);u=ds.on==='1'?Math.min(m,u+1):Math.max(0,u-1);sl[l]={m,u};queue({slots:sl});renderSlots({slots:sl})}
     else if(ds.cast!=null){if(notMyTurn())return;const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l);
-      const doRoll=lvl=>{if(NOROLL.has(x.n)&&!(x.w!==''&&x.w!=null))return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
-      if(!l){sysLog(`${c.name} lance ${x.n} (tour de magie).`);doRoll(0);return}
-      askLevel(b,c,x,true).then(use=>{if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
+      const wOn=x.w!==''&&x.w!=null&&(c.attacks||[])[num(x.w)],K=wOn?null:spellKind(x);
+      const doRoll=lvl=>{if(NOROLL.has(x.n)&&!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
+      const effect=(lvl,tgs)=>{if(K&&tgs&&tgs.length)spellEffect(c,x,lvl,tgs);else doRoll(lvl)};
+      const tgFor=()=>K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal'}):Promise.resolve(false);
+      (async()=>{
+        if(!l){const tgs=await tgFor();if(tgs===null)return;sysLog(`${c.name} lance ${x.n} (tour de magie).`);effect(0,tgs);return}
+        const use=await askLevel(b,c,x,true);if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
+        const tgs=await tgFor();if(tgs===null)return;
         const cc=local(),sl=structuredClone(cc.slots||{});if(num(sl[use]?.m)-num(sl[use]?.u)<=0)return toast('Plus d’emplacement de ce niveau.');
         sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
-        sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}).`);doRoll(use)})}
+        sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}).`);effect(use,tgs)})()}
     else if(ds.sdice!=null){if(notMyTurn())return;const x=c.spells?.[+ds.sdice];if(!x)return;const l=num(x.l);
       const go=lvl=>{if(lvl==null)return;const F=spellFormula(c,x,Math.max(l,lvl));if(!F.f)return toast('Indique d’abord les dés du sort, par exemple 3d6.');roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}`,F.f)};
       if(!l)go(0);else askLevel(b,c,x,false).then(go)}
@@ -1512,22 +1518,23 @@ function renderLeft(){
     const fx=$('#fXpAll');if(fx)fx.onsubmit=async e=>{e.preventDefault();const a=Math.max(0,num($('#xpAll').value));if(!a)return toast('Indique un nombre d’XP.');
       $('#xpAll').value='';for(const[id,c]of S.chars)await giveXp(id,c,a);sysLog(`Le groupe gagne ${a} XP chacun.`)};
   }else if(mjTab==='mons'){
-    B.innerHTML=`<form id="fMon" class="grid4" style="grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));align-items:end">
+    B.innerHTML=`<form id="fMon" class="grid4" style="grid-template-columns:minmax(0,2fr) repeat(5,minmax(0,1fr));align-items:end">
       <div><label for="mN">Nom</label><input id="mN" placeholder="Gobelin" maxlength="30"></div>
       <div><label for="mHp">PV</label><input id="mHp" type="number" value="7"></div>
       <div><label for="mAc">CA</label><input id="mAc" type="number" value="15"></div>
       <div><label for="mIn">Init.</label><input id="mIn" type="number" value="2"></div>
       <div><label for="mSp">Vit. (m)</label><input id="mSp" type="number" value="9" step="1.5"></div>
+      <div><label for="mSv" title="Bonus moyen aux jets de sauvegarde">Sauv.</label><input id="mSv" type="number" value="0"></div>
       <button class="pri" type="submit" style="grid-column:1/-1">Ajouter le monstre</button></form>`+
     (mons.length?mons.map(([id,m])=>`<div class="pc">
-      <div class="row" style="justify-content:space-between"><h3>${esc(m.name)}</h3><span class="stat">CA <b>${num(m.ac)}</b> · Init. <b>${sign(num(m.init))}</b> · Vit. <b>${String(Number(m.speed)||9).replace('.',',')} m</b></span></div>
+      <div class="row" style="justify-content:space-between"><h3>${esc(m.name)}</h3><span class="stat">CA <b>${num(m.ac)}</b> · Init. <b>${sign(num(m.init))}</b> · Vit. <b>${String(Number(m.speed)||9).replace('.',',')} m</b> · Sauv. <b>${sign(num(m.sv))}</b></span></div>
       <div class="row"><span>PV <b>${num(m.hp)}</b> / ${num(m.hpMax)}</span></div>
       <div class="hpbar"><i data-hp="${num(m.hp)}" data-max="${num(m.hpMax)}"></i></div>
       <div class="row"><input class="amt" type="number" min="1" value="1" id="amt-${esc(id)}" aria-label="Montant"><button type="button" data-dmgm="${esc(id)}">Dégâts</button><button type="button" data-healm="${esc(id)}">Soins</button><button type="button" data-tokm="${esc(id)}">Pion</button><button type="button" data-delm="${esc(id)}" aria-label="Retirer">×</button></div>
     </div>`).join(''):'<p class="mut">Ajoute les monstres de la rencontre pour suivre leurs PV et leur initiative.</p>');
     B.querySelectorAll('[data-hp]').forEach(i=>hpBar(i,i.dataset.hp,i.dataset.max));
     $('#fMon').onsubmit=e=>{e.preventDefault();const hp=Math.max(1,num($('#mHp').value,1));
-      W(db.collection(`games/${me.code}/mons`).add({name:$('#mN').value.trim()||'Monstre',hp,hpMax:hp,ac:num($('#mAc').value,10),init:num($('#mIn').value),speed:Number($('#mSp').value)||9,ts:Date.now()})).catch(()=>{});
+      W(db.collection(`games/${me.code}/mons`).add({name:$('#mN').value.trim()||'Monstre',hp,hpMax:hp,ac:num($('#mAc').value,10),init:num($('#mIn').value),speed:Number($('#mSp').value)||9,sv:num($('#mSv').value),ts:Date.now()})).catch(()=>{});
       $('#mN').value='';};
   }else{
     B.innerHTML=`<label for="mjNotes">Tes notes de MJ ${uid?'(visibles par toi seul)':'(gardées sur cet appareil)'}</label><textarea id="mjNotes" style="min-height:300px" placeholder="Intrigue, PNJ, secrets, trésors…"></textarea>`;
@@ -1701,30 +1708,65 @@ function popMenu(btn,html){return new Promise(res=>{
   p.style.left=Math.min(Math.max(8,r.left),innerWidth-W2-8)+'px';let top=r.bottom+4;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-4);p.style.top=top+'px';
   const done=v=>{p.remove();document.removeEventListener('pointerdown',out,true);res(v)};
   const out=e=>{if(!p.contains(e.target))done(null)};setTimeout(()=>document.addEventListener('pointerdown',out,true));
-  p.onclick=e=>{const b=e.target.closest('button[data-v]');if(!b||b.disabled)return;done(b.dataset.v)};
+  p.onclick=e=>{const t=e.target.closest('button[data-t]');
+    if(t){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')==='true'?'false':'true');const n=p.querySelectorAll('[data-t][aria-pressed="true"]').length,ok=p.querySelector('[data-v="ok"]');if(ok){ok.disabled=!n;ok.textContent=n?`Valider (${n})`:'Valider'}return}
+    const b=e.target.closest('button[data-v]');if(!b||b.disabled)return;
+    done(b.dataset.v==='ok'?'ok:'+[...p.querySelectorAll('[data-t][aria-pressed="true"]')].map(x=>x.dataset.t).join(','):b.dataset.v)};
   p.onkeydown=e=>{if(e.key==='Escape')done(null)};
   p.querySelector('.lst button')?.focus({preventScroll:true});
 })}
-async function pickTarget(btn,title){
+async function pickTargets(btn,title,o={}){
   const mineT=[...S.tokens.values()].find(t=>t.ref&&t.ref===me.charId),list=[];
-  for(const[,t]of S.tokens){if(t.ref&&t.ref===me.charId)continue;
-    const m=t.ref?S.mons.get(t.ref):null,c=t.ref?S.chars.get(t.ref):null;
-    const dist=mineT?Math.max(Math.abs(num(t.x)-num(mineT.x)),Math.abs(num(t.y)-num(mineT.y)))*SQ:null;
-    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c?'pc':'tok',ac:m?num(m.ac):c?num(c.ac):null,dist,down:!!m&&num(m.hp)<=0})}
+  const dOf=t=>mineT&&t?Math.max(Math.abs(num(t.x)-num(mineT.x)),Math.abs(num(t.y)-num(mineT.y)))*SQ:null;
+  if(o.heal){for(const[id,c2]of S.chars){const t=[...S.tokens.values()].find(z=>z.ref===id);list.push({n:id===me.charId?(c2.name||me.name):c2.name,self:id===me.charId,ref:id,kind:'pc',ac:num(c2.ac),dist:id===me.charId?null:dOf(t),hp:`${num(c2.hp)}/${num(c2.hpMax)} PV`})}}
+  else for(const[,t]of S.tokens){if(t.ref&&t.ref===me.charId)continue;
+    const m=t.ref?S.mons.get(t.ref):null,c2=t.ref?S.chars.get(t.ref):null;
+    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:dOf(t),down:!!m&&num(m.hp)<=0})}
   if(!list.length)return false;
-  list.sort((a,b)=>(a.kind==='pc')-(b.kind==='pc')||(a.down-b.down)||(a.dist??99)-(b.dist??99));
-  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : sur qui ?</p>
-    <div class="lst">${list.map((x,i)=>`<button type="button" data-v="${i}">${esc(x.n)}${x.down?' (à terre)':''}<small>${[x.kind==='pc'?'allié':x.kind==='mon'?'ennemi':'pion',x.dist!=null?`à ${fm(x.dist)} m`:''].filter(Boolean).join(' · ')}</small></button>`).join('')}
+  list.sort((a,b)=>o.heal?(b.self-a.self):((a.kind==='pc')-(b.kind==='pc')||(a.down-b.down)||(a.dist??99)-(b.dist??99)));
+  const item=(x,i)=>`${esc(x.n)}${x.self?' (toi)':''}${x.down?' (à terre)':''}<small>${[o.heal?x.hp:x.kind==='pc'?'allié':x.kind==='mon'?'ennemi':'pion',x.dist!=null?`à ${fm(x.dist)} m`:''].filter(Boolean).join(' · ')}</small>`;
+  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : ${o.multi?'choisis les cibles (plusieurs possibles)':o.heal?'qui soigner ?':'sur qui ?'}</p>
+    <div class="lst">${list.map((x,i)=>o.multi?`<button type="button" data-t="${i}" aria-pressed="false">${item(x,i)}</button>`:`<button type="button" data-v="${i}">${item(x,i)}</button>`).join('')}
     <button type="button" data-v="none">Sans cible<small>lancer les dés seulement</small></button></div>
-    <button type="button" data-v="x" style="justify-self:end">Annuler</button>`);
-  if(v==null||v==='x')return null;if(v==='none')return false;return list[num(v)]||false;
+    <div class="row" style="justify-content:flex-end;gap:6px">${o.multi?'<button type="button" class="pri" data-v="ok" disabled>Valider</button>':''}<button type="button" data-v="x">Annuler</button></div>`);
+  if(v==null||v==='x')return null;if(v==='none')return false;
+  if(v.startsWith('ok:'))return v.slice(3).split(',').filter(Boolean).map(i=>list[num(i)]).filter(Boolean);
+  return list[num(v)]?[list[num(v)]]:false;
+}
+async function pickTarget(btn,title){const r=await pickTargets(btn,title);return r?r[0]:r}
+const SPK_RAW={"Contact glacial": "a", "Décharge occulte": "a", "Fouet épineux": "a", "Poigne électrique": "a", "Produire une flamme": "a", "Rayon de givre": "a", "Trait de feu": "a", "Blessure": "a", "Orbe chromatique": "a", "Rayon empoisonné": "a", "Rayon traçant": "a", "Flèche acide de Melf": "a", "Rayon ardent": "a", "Toucher du vampire": "a", "Arme spirituelle": "a", "Lame de feu": "a", "Main de Bigby": "a", "Projectile magique": "auto", "Chauffer le métal": "auto", "Nuée de dagues": "auto", "Soins": "heal", "Mot de guérison": "heal", "Aura de vitalité": "heal", "Régénération": "heal", "Prière de guérison": "heal*", "Mot de guérison de groupe": "heal*", "Soins de groupe": "heal*", "Bouffée de poison": "s:con:0", "Flamme sacrée": "s:dex:0", "Moquerie cruelle": "s:wis:0", "Murmures dissonants": "s:wis:h", "Représailles infernales": "s:dex:h", "Flétrissement": "s:con:h", "Doigt de mort": "s:con:h", "Désintégration": "s:dex:0", "Sphère de feu": "s:dex:h", "Aspersion acide": "s*:dex:0", "Mains brûlantes": "s*:dex:h", "Bras d’Hadar": "s*:str:h", "Vague tonnante": "s*:con:h", "Fracassement": "s*:con:h", "Boule de feu": "s*:dex:h", "Éclair": "s*:dex:h", "Esprits gardiens": "s*:wis:h", "Tempête de grêle": "s*:dex:h", "Colonne de flamme": "s*:dex:h", "Cône de froid": "s*:con:h", "Fléau d’insectes": "s*:con:h", "Nuage mortel": "s*:con:h", "Cercle de mort": "s*:con:h", "Barrière de lames": "s*:dex:h", "Chaîne d’éclairs": "s*:dex:h", "Rayon de soleil": "s*:con:h", "Boule de feu à retardement": "s*:dex:h", "Explosion solaire": "s*:con:h", "Nuée de météores": "s*:dex:h", "Appel de la foudre": "s*:dex:h", "Glyphe de garde": "s*:dex:h", "Mur de feu": "s*:dex:h"};
+function spellKind(x){const r=SPK_RAW[x.n];if(!r)return null;const[k,ab,h]=r.split(':');return{k:k.replace('*',''),multi:k.includes('*'),ab,half:h==='h'}}
+function applyHeal(tg,amt){
+  if(!tg||amt<=0)return;
+  if(tg.kind==='pc'){const own=tg.ref===me.charId,c2=own?local():S.chars.get(tg.ref);if(!c2)return;const hp=Math.min(num(c2.hpMax),num(c2.hp)+amt);
+    if(own){queue({hp});flush();setTimeout(fillSheet,50)}else W(db.doc(`games/${me.code}/chars/${tg.ref}`).update({hp})).catch(()=>{});
+    sysLog(`${tg.n} récupère ${amt} PV (${hp}/${num(c2.hpMax)}).`)}
+  else if(tg.kind==='mon'){const m=S.mons.get(tg.ref);if(!m)return;const hp=Math.min(num(m.hpMax),num(m.hp)+amt);W(db.doc(`games/${me.code}/mons/${tg.ref}`).update({hp})).catch(()=>{});sysLog(`${tg.n} récupère ${amt} PV.`)}
+}
+async function spellEffect(c,x,lvl,tgs){
+  const K=spellKind(x),F=spellFormula(c,x,lvl).f,lv=lvl>num(x.l)?` (niv. ${lvl})`:'';
+  const ab=c.spAb||CLS[classKey(c.cls)]?.ab||'int',atkB=prof(c.level)+mod(c[ab]),dc=8+atkB,wait=()=>new Promise(z=>setTimeout(z,1200));
+  if(!F)return;
+  if(K.k==='a'){const tg=tgs[0];const r=await d20(`${c.name} · ${x.n}${lv} → ${tg.n} (attaque de sort)`,atkB);if(!r)return;
+    const hit=tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;await wait();
+    sysLog(`${x.n} de ${c.name} sur ${tg.n} : ${r.nat===20?'COUP CRITIQUE ! 💥':r.nat===1?'échec critique, raté.':hit===null?'résultat '+r.total+', le MJ dit si ça touche.':hit?'touché !':'raté.'}`);
+    if(hit===false||r.nat===1)return;
+    const dm=await roll(`${c.name} · dégâts : ${x.n}${lv} → ${tg.n}${r.nat===20?' (critique)':''}`,r.nat===20?critF(F):F);if(dm&&hit!==null){await wait();applyDmg(tg,dm.total)}}
+  else if(K.k==='auto'){const tg=tgs[0];const dm=await roll(`${c.name} · ${x.n}${lv} → ${tg.n}`,F);if(dm){await wait();applyDmg(tg,dm.total)}}
+  else if(K.k==='heal'){const hr=await roll(`${c.name} · ${x.n}${lv} → ${tgs.map(t=>t.n).join(', ')}`,F);if(!hr)return;await wait();for(const tg of tgs)applyHeal(tg,hr.total)}
+  else if(K.k==='s'){const dm=await roll(`${c.name} · ${x.n}${lv} → ${tgs.map(t=>t.n).join(', ')} (sauvegarde ${ABS[K.ab]} DD ${dc})`,F);if(!dm)return;await wait();
+    for(const tg of tgs){
+      if(tg.kind==='mon'){const m=S.mons.get(tg.ref);if(!m)continue;const sv=d(20)+num(m.sv),ok=sv>=dc,amt=ok?(K.half?Math.floor(dm.total/2):0):dm.total;
+        if(!amt){sysLog(`${tg.n} réussit sa sauvegarde de ${ABS[K.ab]} (${sv} contre DD ${dc}) : aucun dégât.`);continue}
+        applyDmg(tg,amt,` (sauvegarde ${sv} contre DD ${dc} : ${ok?'réussie, moitié des dégâts':'ratée'})`)}
+      else sysLog(`${tg.n} doit faire une sauvegarde de ${ABS[K.ab]} DD ${dc} : ${dm.total} dégâts si ratée, ${K.half?'moitié':'aucun'} si réussie.`)}}
 }
 let lastAtk=null;
 const critF=f=>String(f).replace(/(\d*)d(\d+)/g,(m,n,fc)=>(num(n,1)*2)+'d'+fc);
-async function applyDmg(tg,amt){
+async function applyDmg(tg,amt,note=''){
   if(!tg||tg.kind!=='mon'||amt<=0)return;const m=S.mons.get(tg.ref);if(!m)return;
   const hp=Math.max(0,num(m.hp)-amt);await W(db.doc(`games/${me.code}/mons/${tg.ref}`).update({hp})).catch(()=>{});
-  sysLog(`${tg.n} subit ${amt} dégâts${hp===0?' et tombe ! 💀':'.'}`);
+  sysLog(`${tg.n} subit ${amt} dégâts${note}${hp===0?' et tombe ! 💀':'.'}`);
 }
 
 /* ---------- Chat et journal ---------- */
