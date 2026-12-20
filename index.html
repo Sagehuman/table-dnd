@@ -406,7 +406,7 @@ function levelPatch(c,target){
   if(t){const sl={};for(let l=1;l<=9;l++){const m=t[l-1]||0;sl[l]={m,u:Math.min(num(c.slots?.[l]?.u),m)}}patch.slots=sl;if(!c.spAb||c.spAb==='int')patch.spAb=CLS[k].ab}
   return{patch,gained,asiG};
 }
-const levelMsg=(c,r)=>{const S2=SUBCLS[classKey(c.cls)],sub=S2&&!c.subcls&&num(c.level,1)<S2.lv&&r.patch.level>=S2.lv;return`${c.name} passe au niveau ${r.patch.level} ! +${r.gained} PV max${r.asiG?`, +${r.asiG} points de caractéristique à répartir`:''}${r.patch.slots?', emplacements de sorts mis à jour':''}.${sub?` ✨ ${c.name} peut maintenant choisir son ${S2.n.toLowerCase()} sur sa fiche !`:''}`};
+const levelMsg=(c,r)=>{const S2=SUBCLS[classKey(c.cls)],sub=S2&&!c.subcls&&num(c.level,1)<S2.lv&&r.patch.level>=S2.lv;return`${c.name} passe au niveau ${r.patch.level} ! +${r.gained} PV max${r.asiG?`, +${r.asiG} points de caractéristique à répartir`:''}${r.patch.slots?', emplacements de sorts mis à jour':''}.${sub?` ✨ ${c.name} peut maintenant choisir sa sous-classe (${S2.n.toLowerCase()}) sur sa fiche !`:''}`};
 const SAVES={barbare:['str','con'],barde:['dex','cha'],clerc:['wis','cha'],druide:['int','wis'],ensorceleur:['con','cha'],guerrier:['str','con'],
   magicien:['int','wis'],moine:['str','dex'],occultiste:['wis','cha'],paladin:['wis','cha'],rodeur:['str','dex'],roublard:['dex','int'],artificier:['con','int']};
 const RACES={
@@ -1234,127 +1234,19 @@ function fillSheet(){
 /* ---------- Création de personnage ---------- */
 /* ---------- Sous-classes, historiques, équipement de départ ---------- */
 const SUBCLS={
-  barbare:{lv:3,n:'Voie primitive',l:{
-    'Voie du berserker':'Frénésie : une attaque en plus en action bonus pendant la rage. (Manuel des joueurs)',
-    'Voie du guerrier totémique':'Esprit animal (ours, aigle, loup) qui renforce ta rage. (Manuel des joueurs)',
-    'Voie du gardien ancestral':'Les esprits de tes ancêtres protègent tes alliés et gênent l’ennemi. (Xanathar)',
-    'Voie du héraut des tempêtes':'Ta rage déchaîne une aura de désert, de mer ou de toundra. (Xanathar)',
-    'Voie du zélote':'Dégâts divins en plus ; la mort a du mal à te retenir. (Xanathar)',
-    'Voie de la bête':'Ta rage te donne griffes, crocs ou queue. (Tasha)',
-    'Voie de la magie sauvage':'Ta rage déclenche des effets magiques aléatoires. (Tasha)'}},
-  barde:{lv:3,n:'Collège bardique',l:{
-    'Collège du savoir':'Compétences en plus et Mots cinglants pour gêner l’ennemi. (Manuel des joueurs)',
-    'Collège de la vaillance':'Armures intermédiaires, boucliers, armes de guerre ; inspiration au combat. (Manuel des joueurs)',
-    'Collège du charme':'Charme féerique : PV temporaires et déplacement pour tes alliés. (Xanathar)',
-    'Collège des épées':'Botte de lame : style de combat et tours d’adresse avec l’arme. (Xanathar)',
-    'Collège des murmures':'Lames psychiques et secrets volés aux morts. (Xanathar)',
-    'Collège de la création':'Notes de création, tu fais apparaître des objets et animes l’un d’eux. (Tasha)',
-    'Collège de l’éloquence':'Parole apaisante et inspiration qui ne se perd jamais. (Tasha)'}},
-  clerc:{lv:1,n:'Domaine divin',l:{
-    'Domaine de la connaissance':'Langues et compétences de savoir, sorts de divination. (Manuel des joueurs)',
-    'Domaine de la duperie':'Bénédiction de l’escroc, illusions et tromperie. (Manuel des joueurs)',
-    'Domaine de la guerre':'Armures lourdes et armes de guerre, attaques bonus. (Manuel des joueurs)',
-    'Domaine de la lumière':'Lumière, feu ; Embrasement protecteur contre les attaques. (Manuel des joueurs)',
-    'Domaine de la nature':'Druidisme, armures lourdes, contrôle des bêtes et plantes. (Manuel des joueurs)',
-    'Domaine de la tempête':'Armures lourdes ; Colère de la tempête (foudre, tonnerre). (Manuel des joueurs)',
-    'Domaine de la vie':'Armures lourdes ; tes sorts de soin rendent plus de PV. (Manuel des joueurs)',
-    'Domaine de la mort':'Armes de guerre, nécromancie renforcée (réservé aux méchants). (Guide du maître)',
-    'Domaine de la forge':'Armures lourdes, bénédiction de la forge sur armes et armures. (Xanathar)',
-    'Domaine du tombeau':'Gardien entre la vie et la mort : soins maximisés pour les mourants. (Xanathar)',
-    'Domaine de l’ordre':'Armures lourdes ; tes sorts donnent des attaques à tes alliés. (Tasha)',
-    'Domaine de la paix':'Lien d’apaisement entre alliés, bonus aux jets. (Tasha)',
-    'Domaine du crépuscule':'Vision dans le noir partagée, sanctuaire de PV temporaires. (Tasha)',
-    'Domaine des arcanes':'Tours de magie de magicien et renvoi des créatures magiques. (Guide de la Côte des Épées)'}},
-  druide:{lv:2,n:'Cercle druidique',l:{
-    'Cercle de la terre':'Sorts de terrain en plus et Récupération naturelle. (Manuel des joueurs)',
-    'Cercle de la lune':'Forme sauvage de combat, bêtes plus puissantes. (Manuel des joueurs)',
-    'Cercle des rêves':'Magie féerique : soins à distance et téléportation. (Xanathar)',
-    'Cercle du berger':'Esprits totems et invocations renforcées. (Xanathar)',
-    'Cercle des spores':'Halo de spores nécrotiques, tu animes les morts. (Tasha)',
-    'Cercle des étoiles':'Carte stellaire et forme étoilée (archer, calice, dragon). (Tasha)',
-    'Cercle du feu sauvage':'Un esprit de feu t’accompagne ; soins et feu renforcés. (Tasha)'}},
-  ensorceleur:{lv:1,n:'Origine magique',l:{
-    'Lignée draconique':'Ancêtre dragon : +1 PV par niveau, CA 13 + DEX sans armure. (Manuel des joueurs)',
-    'Magie sauvage':'Ta magie peut déclencher des effets imprévisibles. (Manuel des joueurs)',
-    'Âme divine':'Sorts de clerc en plus et faveur divine pour réussir un jet. (Xanathar)',
-    'Magie de l’ombre':'Vision dans les ténèbres, chien des ombres, résistance à la mort. (Xanathar)',
-    'Sorcellerie des tempêtes':'Vol court en lançant un sort, foudre et tonnerre. (Xanathar)',
-    'Esprit aberrant':'Télépathie et sorts psioniques sans composantes. (Tasha)',
-    'Âme mécanique':'Magie de l’ordre : annule l’avantage ou le désavantage. (Tasha)'}},
-  guerrier:{lv:3,n:'Archétype martial',l:{
-    'Champion':'Coups critiques sur 19-20, athlète remarquable. (Manuel des joueurs)',
-    'Maître de guerre':'Dés de supériorité et manœuvres tactiques. (Manuel des joueurs)',
-    'Chevalier occultiste':'Sorts de magicien (abjuration, évocation), arme liée. (Manuel des joueurs)',
-    'Archer arcanique':'Flèches magiques aux effets spéciaux. (Xanathar)',
-    'Cavalier':'Combat monté et protection de tes alliés. (Xanathar)',
-    'Samouraï':'Esprit combatif : avantage et PV temporaires. (Xanathar)',
-    'Guerrier psionique':'Dés d’énergie psionique : frappe, protection, télékinésie. (Tasha)',
-    'Chevalier runique':'Runes de géant et pouvoir de grandir. (Tasha)',
-    'Chevalier pourpre':'Inspire et soigne tes alliés au combat. (Guide de la Côte des Épées)'}},
-  magicien:{lv:2,n:'Tradition arcanique',l:{
-    'École d’abjuration':'Protection arcanique qui absorbe les dégâts. (Manuel des joueurs)',
-    'École de divination':'Présage : deux d20 tirés à l’avance à utiliser. (Manuel des joueurs)',
-    'École d’enchantement':'Regard hypnotique, charmes renforcés. (Manuel des joueurs)',
-    'École d’évocation':'Sculpter les sorts pour épargner tes alliés. (Manuel des joueurs)',
-    'École d’illusion':'Illusion mineure améliorée, illusions plus réelles. (Manuel des joueurs)',
-    'École d’invocation':'Transposition, invocations plus robustes. (Manuel des joueurs)',
-    'École de nécromancie':'Moisson macabre : tu regagnes des PV en tuant. (Manuel des joueurs)',
-    'École de transmutation':'Alchimie mineure, pierre du transmutateur. (Manuel des joueurs)',
-    'Magie de guerre':'Déviation arcanique et bonus à l’initiative. (Xanathar)',
-    'Chantelame':'Chant de lame : CA, vitesse et concentration renforcées au corps à corps. (Tasha)',
-    'Ordre des scribes':'Grimoire éveillé : change le type de dégâts de tes sorts. (Tasha)'}},
-  moine:{lv:3,n:'Tradition monastique',l:{
-    'Voie de la main ouverte':'Déluge de coups qui renverse ou repousse. (Manuel des joueurs)',
-    'Voie de l’ombre':'Sorts d’ombre et téléportation entre les ombres. (Manuel des joueurs)',
-    'Voie des quatre éléments':'Disciplines élémentaires grâce au ki. (Manuel des joueurs)',
-    'Voie du maître ivre':'Démarche titubante : esquives et attaques imprévisibles. (Xanathar)',
-    'Voie du kensei':'Armes de kensei, maîtrise d’armes choisies. (Xanathar)',
-    'Voie de l’âme solaire':'Rayons de lumière radiante à distance. (Xanathar)',
-    'Voie de la miséricorde':'Mains de guérison et mains de mal. (Tasha)',
-    'Voie du soi astral':'Bras astraux qui frappent de loin avec ta SAG. (Tasha)',
-    'Voie de la longue mort':'Tu tires des PV de la mort de tes ennemis. (Guide de la Côte des Épées)'}},
-  occultiste:{lv:1,n:'Protecteur d’outre-monde',l:{
-    'L’Archifée':'Présence féerique : charmer ou effrayer. (Manuel des joueurs)',
-    'Le Fiélon':'Bénédiction du ténébreux : PV temporaires en tuant. (Manuel des joueurs)',
-    'Le Grand Ancien':'Télépathie, esprit éveillé. (Manuel des joueurs)',
-    'Le Céleste':'Lumière de guérison : une réserve de d6 pour soigner. (Xanathar)',
-    'La Lame maudite':'Armes et armures intermédiaires, CHA au toucher, malédiction. (Xanathar)',
-    'L’Insondable':'Tentacule des profondeurs, respiration sous l’eau. (Tasha)',
-    'Le Génie':'Récipient du génie : abri, dégâts en plus selon le génie. (Tasha)',
-    'L’Immortel':'Parmi les morts : résistance aux maladies, la mort te frôle. (Guide de la Côte des Épées)'}},
-  paladin:{lv:3,n:'Serment sacré',l:{
-    'Serment de dévotion':'Arme sacrée (+CHA au toucher), renvoi des impies. (Manuel des joueurs)',
-    'Serment des anciens':'Courroux de la nature, protection contre les sorts. (Manuel des joueurs)',
-    'Serment de vengeance':'Vœu d’hostilité : avantage contre un ennemi. (Manuel des joueurs)',
-    'Briseur de serment':'Paladin déchu : aura d’effroi, contrôle des morts-vivants. (Guide du maître)',
-    'Serment de conquête':'Présence conquérante qui effraie, aura qui paralyse de peur. (Xanathar)',
-    'Serment de rédemption':'Émissaire de la paix : tu renvoies les dégâts et protèges tes alliés. (Xanathar)',
-    'Serment de gloire':'Athlète héroïque : bonus physiques et vitesse pour le groupe. (Tasha)',
-    'Serment des veilleurs':'Gardien contre les menaces d’outre-monde, bonus à l’initiative. (Tasha)',
-    'Serment de la couronne':'Défenseur de la loi : tu attires les ennemis et protèges tes alliés. (Guide de la Côte des Épées)'}},
-  rodeur:{lv:3,n:'Archétype de rôdeur',l:{
-    'Chasseur':'Proie du chasseur : +1d8 dégâts, défenses spéciales. (Manuel des joueurs)',
-    'Maître des bêtes':'Un compagnon animal combat à tes côtés. (Manuel des joueurs)',
-    'Traqueur des ténèbres':'Invisible dans le noir, attaque en plus au premier tour. (Xanathar)',
-    'Arpenteur de l’horizon':'Détection des portails, frappe planaire, téléportation. (Xanathar)',
-    'Tueur de monstres':'Proie du tueur : dégâts en plus, contre les sorts ennemis. (Xanathar)',
-    'Vagabond féerique':'Coups terribles psychiques, charme féerique. (Tasha)',
-    'Gardien de l’essaim':'Un essaim d’esprits pousse, blesse ou te déplace. (Tasha)'}},
-  roublard:{lv:3,n:'Archétype de roublard',l:{
-    'Voleur':'Mains lestes, grimpe vite, utilise les objets magiques. (Manuel des joueurs)',
-    'Assassin':'Avantage et critique contre les cibles surprises. (Manuel des joueurs)',
-    'Escroc arcanique':'Sorts de magicien (enchantement, illusion), main du mage invisible. (Manuel des joueurs)',
-    'Enquêteur':'Œil pour le détail, attaque sournoise sans allié grâce à la perspicacité. (Xanathar)',
-    'Cerveau':'Aide à distance en action bonus, faux-semblants, langues. (Xanathar)',
-    'Éclaireur':'Repli rapide quand on t’approche, survie et nature. (Xanathar)',
-    'Bretteur':'Jeu de jambes, attaque sournoise en duel, panache. (Xanathar)',
-    'Fantôme':'Murmures des morts, trophées d’âmes. (Tasha)',
-    'Lame psychique':'Lames psychiques et pouvoirs télépathiques. (Tasha)'}},
-  artificier:{lv:3,n:'Spécialité',l:{
-    'Alchimiste':'Élixirs expérimentaux, soins et acide renforcés. (Tasha)',
-    'Artilleur':'Canon occulte et sorts de dégâts renforcés. (Tasha)',
-    'Forgeron de guerre':'Défenseur d’acier, un compagnon mécanique. (Tasha)',
-    'Armurier':'Armure arcanique (gardien ou infiltrateur). (Tasha)'}}
+  barbare:{lv:3,n:"Voie primitive",l:{"Voie du berserker": "Frénésie : dégâts en plus pendant la rage, puis Rage irréfléchie. (Manuel des joueurs 2024)", "Voie du cœur sauvage": "Esprits animaux (ours, aigle, loup…) qui renforcent ta rage. (Manuel des joueurs 2024)", "Voie de l’arbre-monde": "Vitalité de l’arbre : PV temporaires au groupe, tu déplaces ennemis et alliés. (Manuel des joueurs 2024)", "Voie du zélote": "Dégâts divins en plus ; la mort a du mal à te retenir. (Manuel des joueurs 2024)", "Voie du gardien ancestral": "Les esprits ancestraux protègent tes alliés. (ancienne édition, Xanathar : au choix du MJ)", "Voie du héraut des tempêtes": "Aura de désert, de mer ou de toundra. (ancienne édition, Xanathar : au choix du MJ)", "Voie de la bête": "Griffes, crocs ou queue pendant la rage. (ancienne édition, Tasha : au choix du MJ)", "Voie de la magie sauvage": "Effets magiques aléatoires pendant la rage. (ancienne édition, Tasha : au choix du MJ)"}},
+  barde:{lv:3,n:"Collège bardique",l:{"Collège de la danse": "Jeu de jambes éblouissant : CA et frappes à mains nues avec ta DEX. (Manuel des joueurs 2024)", "Collège du charme": "Charme féerique : PV temporaires et déplacement pour tes alliés. (Manuel des joueurs 2024)", "Collège du savoir": "Compétences en plus et Mots cinglants pour gêner l’ennemi. (Manuel des joueurs 2024)", "Collège de la vaillance": "Armes de guerre, armures intermédiaires ; inspiration au combat. (Manuel des joueurs 2024)", "Collège des épées": "Botte de lame : tours d’adresse avec l’arme. (ancienne édition, Xanathar : au choix du MJ)", "Collège des murmures": "Lames psychiques et secrets volés aux morts. (ancienne édition, Xanathar : au choix du MJ)", "Collège de la création": "Notes de création, objets animés. (ancienne édition, Tasha : au choix du MJ)", "Collège de l’éloquence": "Parole apaisante, inspiration jamais perdue. (ancienne édition, Tasha : au choix du MJ)"}},
+  clerc:{lv:3,n:"Domaine divin",l:{"Domaine de la duperie": "Bénédiction de l’escroc, illusions et tromperie. (Manuel des joueurs 2024)", "Domaine de la guerre": "Frappe guidée, attaques en plus, armes de guerre. (Manuel des joueurs 2024)", "Domaine de la lumière": "Lumière et feu ; Embrasement protecteur contre les attaques. (Manuel des joueurs 2024)", "Domaine de la vie": "Tes sorts de soin rendent plus de PV. (Manuel des joueurs 2024)", "Domaine de la connaissance": "Savoirs et divination. (ancienne édition, Manuel des joueurs 2014 : au choix du MJ)", "Domaine de la nature": "Bêtes et plantes, armures lourdes. (ancienne édition, Manuel des joueurs 2014 : au choix du MJ)", "Domaine de la tempête": "Foudre et tonnerre. (ancienne édition, Manuel des joueurs 2014 : au choix du MJ)", "Domaine de la mort": "Nécromancie renforcée. (ancienne édition, Guide du maître 2014 : au choix du MJ)", "Domaine de la forge": "Bénédiction de la forge. (ancienne édition, Xanathar : au choix du MJ)", "Domaine du tombeau": "Gardien entre la vie et la mort. (ancienne édition, Xanathar : au choix du MJ)", "Domaine de l’ordre": "Tes sorts donnent des attaques à tes alliés. (ancienne édition, Tasha : au choix du MJ)", "Domaine de la paix": "Lien d’apaisement entre alliés. (ancienne édition, Tasha : au choix du MJ)", "Domaine du crépuscule": "Sanctuaire de PV temporaires. (ancienne édition, Tasha : au choix du MJ)"}},
+  druide:{lv:3,n:"Cercle druidique",l:{"Cercle de la terre": "Sorts de terrain en plus et Récupération naturelle. (Manuel des joueurs 2024)", "Cercle de la lune": "Forme sauvage de combat, bêtes plus puissantes. (Manuel des joueurs 2024)", "Cercle de la mer": "Fureur des flots : aura de vagues qui repousse et blesse au froid. (Manuel des joueurs 2024)", "Cercle des étoiles": "Carte stellaire et forme étoilée (archer, calice, dragon). (Manuel des joueurs 2024)", "Cercle des rêves": "Magie féerique, soins à distance. (ancienne édition, Xanathar : au choix du MJ)", "Cercle du berger": "Esprits totems, invocations renforcées. (ancienne édition, Xanathar : au choix du MJ)", "Cercle des spores": "Halo de spores nécrotiques. (ancienne édition, Tasha : au choix du MJ)", "Cercle du feu sauvage": "Un esprit de feu t’accompagne. (ancienne édition, Tasha : au choix du MJ)"}},
+  ensorceleur:{lv:3,n:"Sorcellerie",l:{"Sorcellerie aberrante": "Télépathie et sorts psioniques sans composantes. (Manuel des joueurs 2024)", "Sorcellerie mécanique": "Magie de l’ordre : annule l’avantage ou le désavantage. (Manuel des joueurs 2024)", "Sorcellerie draconique": "Ancêtre dragon : PV en plus, CA 10 + DEX + CHA sans armure. (Manuel des joueurs 2024)", "Magie sauvage": "Ta magie peut déclencher des effets imprévisibles. (Manuel des joueurs 2024)", "Âme divine": "Sorts de clerc, faveur divine. (ancienne édition, Xanathar : au choix du MJ)", "Magie de l’ombre": "Ténèbres, chien des ombres. (ancienne édition, Xanathar : au choix du MJ)", "Sorcellerie des tempêtes": "Vol court, foudre et tonnerre. (ancienne édition, Xanathar : au choix du MJ)"}},
+  guerrier:{lv:3,n:"Sous-classe de guerrier",l:{"Champion": "Coups critiques sur 19-20, athlète remarquable. (Manuel des joueurs 2024)", "Maître de guerre": "Dés de supériorité et manœuvres tactiques. (Manuel des joueurs 2024)", "Chevalier occultiste": "Sorts de magicien et arme liée. (Manuel des joueurs 2024)", "Guerrier psionique": "Énergie psionique : frappe, protection, télékinésie. (Manuel des joueurs 2024)", "Archer arcanique": "Flèches magiques. (ancienne édition, Xanathar : au choix du MJ)", "Cavalier": "Combat monté, protection des alliés. (ancienne édition, Xanathar : au choix du MJ)", "Samouraï": "Esprit combatif : avantage et PV temporaires. (ancienne édition, Xanathar : au choix du MJ)", "Chevalier runique": "Runes de géant. (ancienne édition, Tasha : au choix du MJ)", "Chevalier pourpre": "Inspire et soigne tes alliés. (ancienne édition, Guide de la Côte des Épées : au choix du MJ)"}},
+  magicien:{lv:3,n:"Tradition arcanique",l:{"Abjurateur": "Protection arcanique qui absorbe les dégâts. (Manuel des joueurs 2024)", "Devin": "Présage : deux d20 tirés à l’avance à utiliser. (Manuel des joueurs 2024)", "Évocateur": "Sculpter les sorts pour épargner tes alliés, tours de magie puissants. (Manuel des joueurs 2024)", "Illusionniste": "Illusions renforcées, créatures illusoires qui agissent. (Manuel des joueurs 2024)", "École d’enchantement": "Regard hypnotique, charmes renforcés. (ancienne édition, Manuel des joueurs 2014 : au choix du MJ)", "École d’invocation": "Transposition, invocations robustes. (ancienne édition, Manuel des joueurs 2014 : au choix du MJ)", "École de nécromancie": "Moisson macabre. (ancienne édition, Manuel des joueurs 2014 : au choix du MJ)", "École de transmutation": "Pierre du transmutateur. (ancienne édition, Manuel des joueurs 2014 : au choix du MJ)", "Magie de guerre": "Déviation arcanique. (ancienne édition, Xanathar : au choix du MJ)", "Chantelame": "Chant de lame au corps à corps. (ancienne édition, Tasha : au choix du MJ)", "Ordre des scribes": "Grimoire éveillé. (ancienne édition, Tasha : au choix du MJ)"}},
+  moine:{lv:3,n:"Sous-classe de moine",l:{"Guerrier de la main ouverte": "Déluge de coups qui renverse, repousse ou empêche de réagir. (Manuel des joueurs 2024)", "Guerrier de l’ombre": "Ténèbres et téléportation entre les ombres. (Manuel des joueurs 2024)", "Guerrier des éléments": "Frappes élémentaires à distance grâce à ta concentration. (Manuel des joueurs 2024)", "Guerrier de la miséricorde": "Mains de guérison et mains de mal. (Manuel des joueurs 2024)", "Voie du maître ivre": "Démarche titubante. (ancienne édition, Xanathar : au choix du MJ)", "Voie du kensei": "Armes de kensei. (ancienne édition, Xanathar : au choix du MJ)", "Voie de l’âme solaire": "Rayons radiants. (ancienne édition, Xanathar : au choix du MJ)", "Voie du soi astral": "Bras astraux. (ancienne édition, Tasha : au choix du MJ)", "Voie de la longue mort": "PV tirés de la mort des ennemis. (ancienne édition, Guide de la Côte des Épées : au choix du MJ)"}},
+  occultiste:{lv:3,n:"Protecteur d’outre-monde",l:{"Protecteur archifée": "Pas féeriques : téléportation avec effets de charme. (Manuel des joueurs 2024)", "Protecteur céleste": "Lumière de guérison : une réserve de d6 pour soigner. (Manuel des joueurs 2024)", "Protecteur fiélon": "Bénédiction du ténébreux : PV temporaires quand un ennemi tombe. (Manuel des joueurs 2024)", "Protecteur grand ancien": "Esprit éveillé, télépathie, sorts psychiques. (Manuel des joueurs 2024)", "La Lame maudite": "CHA au toucher, malédiction. (ancienne édition, Xanathar : au choix du MJ)", "L’Insondable": "Tentacule des profondeurs. (ancienne édition, Tasha : au choix du MJ)", "Le Génie": "Récipient du génie. (ancienne édition, Tasha : au choix du MJ)", "L’Immortel": "La mort te frôle. (ancienne édition, Guide de la Côte des Épées : au choix du MJ)"}},
+  paladin:{lv:3,n:"Serment sacré",l:{"Serment de dévotion": "Arme sacrée (+CHA au toucher), aura de dévotion. (Manuel des joueurs 2024)", "Serment de gloire": "Athlète héroïque : bonus physiques et vitesse pour le groupe. (Manuel des joueurs 2024)", "Serment des anciens": "Courroux de la nature, protection contre les sorts. (Manuel des joueurs 2024)", "Serment de vengeance": "Vœu d’hostilité : avantage contre un ennemi. (Manuel des joueurs 2024)", "Briseur de serment": "Paladin déchu, contrôle des morts-vivants. (ancienne édition, Guide du maître 2014 : au choix du MJ)", "Serment de conquête": "Présence conquérante qui effraie. (ancienne édition, Xanathar : au choix du MJ)", "Serment de rédemption": "Émissaire de la paix. (ancienne édition, Xanathar : au choix du MJ)", "Serment des veilleurs": "Gardien contre l’outre-monde. (ancienne édition, Tasha : au choix du MJ)", "Serment de la couronne": "Défenseur de la loi. (ancienne édition, Guide de la Côte des Épées : au choix du MJ)"}},
+  rodeur:{lv:3,n:"Sous-classe de rôdeur",l:{"Chasseur": "Proie du chasseur : dégâts en plus, défenses spéciales. (Manuel des joueurs 2024)", "Maître des bêtes": "Une bête primordiale combat à tes côtés. (Manuel des joueurs 2024)", "Vagabond féerique": "Coups terribles psychiques, charme féerique. (Manuel des joueurs 2024)", "Traqueur des ténèbres": "Invisible dans le noir, attaque en plus au premier tour. (Manuel des joueurs 2024)", "Arpenteur de l’horizon": "Frappe planaire, téléportation. (ancienne édition, Xanathar : au choix du MJ)", "Tueur de monstres": "Proie du tueur. (ancienne édition, Xanathar : au choix du MJ)", "Gardien de l’essaim": "Essaim d’esprits. (ancienne édition, Tasha : au choix du MJ)"}},
+  roublard:{lv:3,n:"Sous-classe de roublard",l:{"Voleur": "Mains lestes, grimpe vite, utilise les objets magiques. (Manuel des joueurs 2024)", "Assassin": "Avantage et dégâts contre les cibles surprises, déguisements. (Manuel des joueurs 2024)", "Escroc arcanique": "Sorts de magicien, main du mage invisible. (Manuel des joueurs 2024)", "Lame psychique": "Lames psychiques et pouvoirs télépathiques. (Manuel des joueurs 2024)", "Enquêteur": "Œil pour le détail. (ancienne édition, Xanathar : au choix du MJ)", "Cerveau": "Aide à distance, faux-semblants. (ancienne édition, Xanathar : au choix du MJ)", "Éclaireur": "Repli rapide, survie. (ancienne édition, Xanathar : au choix du MJ)", "Bretteur": "Jeu de jambes, panache. (ancienne édition, Xanathar : au choix du MJ)", "Fantôme": "Murmures des morts. (ancienne édition, Tasha : au choix du MJ)"}},
+  artificier:{lv:3,n:"Spécialité",l:{"Alchimiste": "Élixirs expérimentaux, soins et acide renforcés. (Eberron / Tasha)", "Armurier": "Armure arcanique (gardien ou infiltrateur). (Eberron / Tasha)", "Artilleur": "Canon occulte et sorts de dégâts renforcés. (Eberron / Tasha)", "Forgeron de guerre": "Défenseur d’acier, un compagnon mécanique. (Eberron / Tasha)"}}
 };
 const BACKGROUNDS={
   'Acolyte':{sk:['pspi','reli'],po:15,f:'Abri du fidèle',x:'2 langues au choix.',it:['Symbole sacré','Livre de prières','Bâtonnets d’encens×5','Habits de cérémonie','Vêtements communs']},
@@ -1424,7 +1316,7 @@ function fillSubcls(c){const el=$('#f-subcls');if(!el)return;const k=classKey(c.
     if(c.subcls&&!(S2&&S2.l[c.subcls]))el.insertAdjacentHTML('beforeend',`<option value="${esc(c.subcls)}">${esc(c.subcls)}</option>`)}
   $('#subclsLbl').textContent=S2?S2.n:'Sous-classe';
   const early=!!S2&&num(c.level,1)<S2.lv;el.disabled=early&&!c.subcls;
-  el.title=early?`Tu choisiras ton ${S2.n.toLowerCase()} au niveau ${S2.lv}.`:'';
+  el.title=early?`Tu choisiras ta sous-classe au niveau ${S2.lv}.`:'';
   if(early&&el.options[0])el.options[0].textContent=`Disponible au niveau ${S2.lv}`;
   else if(S2&&el.options[0])el.options[0].textContent='À choisir';
 }
@@ -1462,7 +1354,7 @@ function wizRender(){
   }else if(st===2){
     body=`<h3>Classe</h3><div class="wgrid">${CLS_NAMES.map(n=>{const k=classKey(n),C=CLS[k];return`<button type="button" data-wcls="${n}" aria-pressed="${WZ.cls===n}">${n}<small>Dé de vie d${C.hd} · Sauv. ${SAVES[k].map(a=>ABS[a]).join(', ')}${C.ab?` · Sorts (${ABS[C.ab]})`:''}</small></button>`}).join('')}</div>`;
     const S2=SUBCLS[classKey(WZ.cls)];
-    if(S2&&num(myChar()?.level,1)<S2.lv){WZ.subcls='';body+=`<h3>${S2.n}</h3><p class="mut" style="margin:0">Le ${esc(WZ.cls.toLowerCase())} choisit son ${esc(S2.n.toLowerCase())} au <b>niveau ${S2.lv}</b>. Le moment venu, tu le choisiras sur ta fiche parmi : ${Object.keys(S2.l).map(esc).join(', ')}.</p>`}
+    if(S2&&num(myChar()?.level,1)<S2.lv){WZ.subcls='';body+=`<h3>${S2.n}</h3><p class="mut" style="margin:0">Le ${esc(WZ.cls.toLowerCase())} choisit sa sous-classe (${esc(S2.n.toLowerCase())}) au <b>niveau ${S2.lv}</b>. Le moment venu, tu le choisiras sur ta fiche parmi : ${Object.keys(S2.l).map(esc).join(', ')}.</p>`}
     else if(S2){body+=`<h3>${S2.n} <span class="mut" style="font-size:13px;font-weight:400">(sous-classe)</span></h3>
       <div class="wgrid">${Object.entries(S2.l).map(([n,t])=>`<button type="button" data-wsubcls="${esc(n)}" aria-pressed="${WZ.subcls===n}">${esc(n)}<small>${esc(t)}</small></button>`).join('')}<button type="button" data-wsubcls="" aria-pressed="${!WZ.subcls}">Choisir plus tard<small>Tu pourras la choisir sur ta fiche.</small></button></div>`}
   }else if(st===3){
