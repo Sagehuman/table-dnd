@@ -1145,6 +1145,9 @@ function buildSheet(){
         lastAtk={i,tg,hit,crit:r.nat===20,ts:Date.now()};
         await new Promise(z=>setTimeout(z,1200));
         if(tg&&(hit!==null||r.nat===20||r.nat===1))sysLog(`${short} de ${c.name} sur ${tg.n} : ${r.nat===20?'COUP CRITIQUE ! 💥':r.nat===1?'échec critique, raté.':hit?'touché !':'raté.'}`);
+        if(tg&&(hit||r.nat===20)&&hit!==null&&String(a.d||'').trim()){lastAtk=null;await new Promise(z=>setTimeout(z,500));
+          const dm=await roll(`${c.name} · dégâts : ${short} → ${tg.n}${r.nat===20?' (critique)':''}`,r.nat===20?critF(a.d):a.d);
+          if(dm){await new Promise(z=>setTimeout(z,1200));applyDmg(tg,dm.total)}return}
         if(hit||r.nat===20)toast(`Touché ! Clique sur « Jet de dégâts »${r.nat===20?' (critique : dés doublés)':''}.`);else if(hit===false)toast('Raté…')})}
     else if(ds.dmg!=null){if(notMyTurn())return;const i=+ds.dmg,a=c.attacks?.[i];if(!a)return;const short=a.n.replace(/ \(.*/,'');
       const la=lastAtk&&lastAtk.i===i&&Date.now()-lastAtk.ts<180000?lastAtk:null;lastAtk=null;
