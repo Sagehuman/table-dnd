@@ -1062,6 +1062,7 @@ function buildSheet(){
   <div class="skills" style="margin-top:6px">${SK.map(([k,n,a])=>`<div class="sk"><input type="checkbox" data-k="${k}" aria-label="Maîtrise ${n}"><button type="button" data-sk="${k}">${n} <span class="mut">(${AB.find(x=>x[0]==a)[1]})</span></button><em id="skb-${k}"></em></div>`).join('')}</div></details>
   <h2>Actions</h2>
   <p class="mut" style="margin:0">Écris le nom, le bonus pour toucher et les dés de dégâts, puis utilise les boutons pour lancer.</p>
+  <div id="raceActs" class="row" style="gap:6px"></div>
   <div id="L-attacks" style="display:grid;gap:6px"></div>
   <button type="button" data-add="attacks">+ Ajouter une attaque</button>
   </section>
@@ -1112,12 +1113,13 @@ function buildSheet(){
     if(ds.spick!=null){if(spopI===+ds.spick)return closeSpop();openSpop(b,+ds.spick)}
     else if(ds.st){sheetTab=ds.st;closeSpop();showTab()}
     else if(b.id==='bFeat'){featSnooze='';openFeat(c)}
+    else if(ds.ract){if(notMyTurn())return;useRaceAct(b,c,ds.ract)}
     else if(ds.ck){d20(`${c.name} · ${ABN[ds.ck]}`,mod(c[ds.ck]))}
     else if(ds.sv){d20(`${c.name} · sauvegarde ${ABN[ds.sv]}`,mod(c[ds.sv])+(c.saves?.[ds.sv]?pb:0))}
     else if(ds.sk){const s=SK.find(x=>x[0]==ds.sk);d20(`${c.name} · ${s[1]}`,mod(c[s[2]])+(c.skills?.[s[0]]?pb:0))}
     else if(b.id==='bInit')myInit();
     else if(b.id==='bTok')placeToken();
-    else if(b.id==='bRest'){const sl=structuredClone(c.slots||{});for(const l in sl)sl[l].u=0;queue({hp:num(c.hpMax),slots:sl,hdUsed:Math.max(0,num(c.hdUsed)-Math.max(1,Math.floor(num(c.level,1)/2)))});flush();sysLog(`${c.name} prend un repos long : PV, emplacements de sorts et dés de vie récupérés.`);setTimeout(fillSheet)}
+    else if(b.id==='bRest'){const sl=structuredClone(c.slots||{});for(const l in sl)sl[l].u=0;queue({raceUse:{breath:0,heal:0,gol:0},hp:num(c.hpMax),slots:sl,hdUsed:Math.max(0,num(c.hdUsed)-Math.max(1,Math.floor(num(c.level,1)/2)))});flush();sysLog(`${c.name} prend un repos long : PV, emplacements de sorts et dés de vie récupérés.`);setTimeout(fillSheet)}
     else if(b.id==='bSpAtk'){const ab=c.spAb||'int';d20(`${c.name} · attaque de sort`,pb+mod(c[ab]))}
     else if(ds.inc){const k=ds.inc,dir=+ds.dir,asi=num(c.asi),up={...Object.fromEntries(AB.map(([x])=>[x,0])),...(c.asiUp||{})},v=num(c[k],10)+dir;let p;
       if(dir>0){if(asi<=0)return toast('Aucun point à répartir : tu en gagnes en montant de niveau.');if(v>20)return toast('Une caractéristique ne dépasse pas 20 avec ces points.');up[k]=num(up[k])+1;p={[k]:v,asi:asi-1,asiUp:up}}
@@ -1221,7 +1223,7 @@ function fillSheet(){
   if(!pend.spells&&!$('#L-spells')?.contains(act)){const ns=syncSpells(c);if(ns){queue({spells:ns});c=local()}}
   fillSubcls(c);
   if(c.created!==false&&c.cls&&!c.ofeat&&c.featLvl0==null&&!(c.feats||[]).length&&!pend.featLvl0){queue({featLvl0:num(c.level,1)});c=local()}
-  renderFeats(c);
+  renderFeats(c);renderRaceActs(c);
   for(const el of L.querySelectorAll('[data-f]'))if(el!==act&&!(el.dataset.f in pend)){const v=c[el.dataset.f]??(el.dataset.f==='spAb'?'int':'');if(el.value!=String(v))el.value=v}
   if(act!==$('#f-race')){setSel($('#f-race'),c.race||'');}
   if(act!==$('#f-sub'))fillSubs(c.race,c.subrace);
@@ -2189,6 +2191,36 @@ async function spellEffect(c,x,lvl,tgs){
       else sysLog(`${tg.n} doit faire une sauvegarde de ${ABS[K.ab]} DD ${dc} : ${dm.total} dégâts si ratée, ${K.half?'moitié':'aucun'} si réussie.`)}}
 }
 let lastAtk=null,lastHit=null;
+/* ---------- Actions d'espèce (2024) ---------- */
+const GOL={'Feu':['🔥 Brûlure du feu','+1d10 feu sur une cible que tu touches','1d10'],'Givre':['❄ Froid du givre','+1d6 froid sur une cible que tu touches, sa vitesse baisse de 3 m','1d6'],
+  'Colline':['⛰ Renversement des collines','la cible que tu touches (taille G ou moins) tombe à terre',''],'Nuage':['☁ Saut nuageux','action bonus : téléportation de 9 m',''],
+  'Pierre':['🪨 Endurance de la pierre','réaction : réduis les dégâts subis de 1d12 + CON',''],'Tempête':['⚡ Tonnerre de la tempête','réaction : 1d8 tonnerre à la créature qui t’a blessé','1d8']};
+function raceActs(c){const l=num(c.level,1),pb=prof(l),out=[];
+  if(c.race==='Drakéide'){const ty=(String(c.subrace||'').match(/\((.*)\)/)||[])[1]||'feu',n=l>=17?4:l>=11?3:l>=5?2:1;
+    out.push({id:'breath',lab:'🐉 Souffle draconique',max:pb,txt:`${n}d10 ${ty} · sauvegarde DEX DD ${8+mod(c.con)+pb} · cône 4,5 m ou ligne 9 m · remplace une attaque`})}
+  if(c.race==='Aasimar')out.push({id:'heal',lab:'✋ Mains guérisseuses',max:1,txt:`soigne ${pb}d4 PV à une créature au contact (action)`});
+  if(c.race==='Goliath'&&GOL[c.subrace]){const G=GOL[c.subrace];out.push({id:'gol',lab:G[0],max:pb,txt:G[1]})}
+  return out}
+function renderRaceActs(c){const box=$('#raceActs');if(!box)return;const A=raceActs(c),U=c.raceUse||{};
+  box.innerHTML=A.length?`<b style="font-size:13px;width:100%">Actions d’espèce (${esc(c.race)})</b>`+A.map(a=>{const left=a.max-num(U[a.id]);return`<button type="button" class="${left>0?'pri':''}" data-ract="${a.id}" title="${esc(a.txt)}">${a.lab} <small>(${left}/${a.max})</small></button><span class="mut" style="font-size:12px">${esc(a.txt)}</span>`}).join(''):'';}
+async function useRaceAct(b,c,id){const A=raceActs(c).find(a=>a.id===id);if(!A)return;const U={...(c.raceUse||{})};
+  if(num(U[id])>=A.max)return toast('Plus d’utilisation : un repos long les recharge.');
+  const use=()=>{U[id]=num(U[id])+1;queue({raceUse:U});flush();setTimeout(()=>renderRaceActs(local()),60)},wait=ms=>new Promise(z=>setTimeout(z,ms)),l=num(c.level,1),pb=prof(l);
+  if(id==='breath'){const sh=await popMenu(b,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>Souffle draconique</b> : quelle forme ?</p><div class="lst"><button type="button" data-v="cone">Cône de 4,5 m<small>toutes les créatures devant toi</small></button><button type="button" data-v="line">Ligne de 9 m<small>1,5 m de large</small></button></div><div class="row" style="justify-content:flex-end"><button type="button" data-v="x">Annuler</button></div>`);
+    if(sh==null||sh==='x')return;const R=sh==='cone'?4.5:9;
+    const tgs=await pickTargets(b,`Souffle (${sh==='cone'?'cône 4,5 m':'ligne 9 m'})`,{multi:true,range:{spell:R,atk:false}});if(tgs===null)return;
+    const ty=(String(c.subrace||'').match(/\((.*)\)/)||[])[1]||'feu',n=l>=17?4:l>=11?3:l>=5?2:1,dc=8+mod(c.con)+pb;use();
+    sysLog(`🐉 ${c.name} crache son souffle draconique (${ty}, ${sh==='cone'?'cône de 4,5 m':'ligne de 9 m'}).`);await wait(300);
+    const dm=await roll(`${c.name} · souffle draconique (${ty})${tgs&&tgs.length?' → '+tgs.map(t=>t.n).join(', '):''} (sauvegarde DEX DD ${dc})`,`${n}d10`);if(!dm||!tgs||!tgs.length)return;await wait(1200);
+    for(const tg of tgs){if(tg.kind==='mon'){const m=S.mons.get(tg.ref);if(!m)continue;const sv=d(20)+num(m.sv),ok=sv>=dc,amt=ok?Math.floor(dm.total/2):dm.total;
+        if(amt)applyDmg(tg,amt,` de ${ty} (sauvegarde ${sv} contre DD ${dc} : ${ok?'réussie, moitié des dégâts':'ratée'})`);else sysLog(`${tg.n} réussit sa sauvegarde (${sv} contre DD ${dc}) : aucun dégât.`)}
+      else sysLog(`${tg.n} doit faire une sauvegarde de DEX DD ${dc} : ${dm.total} dégâts de ${ty} si ratée, moitié si réussie.`)}
+    return}
+  if(id==='heal'){const tgs=await pickTargets(b,'Mains guérisseuses',{heal:true,range:{spell:1.5,atk:false}});if(!tgs)return;const tg=tgs[0];use();
+    const r=await roll(`${c.name} · mains guérisseuses → ${tg.self?'lui-même':tg.n}`,`${pb}d4`);if(r){await wait(1200);applyHeal(tg,r.total)}return}
+  if(id==='gol'){const G=GOL[c.subrace];if(!G[2]||c.subrace==='Tempête'){use();sysLog(`${c.name} utilise ${G[0].replace(/^\S+ /,'')} : ${G[1]}.`);if(G[2]){await wait(300);roll(`${c.name} · ${G[0].replace(/^\S+ /,'')}`,G[2])}return}
+    const recent=lastHit&&Date.now()-lastHit.ts<120000?lastHit.tg:null;const tg=recent||await pickTarget(b,G[0].replace(/^\S+ /,''));if(tg===null)return;use();
+    const r=await roll(`${c.name} · ${G[0].replace(/^\S+ /,'')}${tg?' → '+tg.n:''}`,G[2]);if(r&&tg){await wait(1200);applyDmg(tg,r.total,c.subrace==='Givre'?' de froid, sa vitesse baisse de 3 m':' de feu')}}}
 const mastOf=a=>(String(a?.n||'').match(/botte : ([^,)]+)/)||[])[1]||'';
 async function masteryHit(c,a,tg){const M=mastOf(a);if(!M||!tg)return;const W2=ms=>new Promise(z=>setTimeout(z,ms));await W2(400);
   const am=num(String(a.b).replace(/\s/g,''))-prof(num(c.level,1)),dc=8+prof(num(c.level,1))+am;
