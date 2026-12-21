@@ -399,14 +399,13 @@ function levelPatch(c,target){
   const k=classKey(c.cls),hd=CLS[k]?.hd||8,con=mod(c.con);let lvl=num(c.level,1),gained=0,asiG=0;
   target=Math.min(20,target);
   const hl=raceBonus(c.race,c.subrace).hpl+(isTough(c)?2:0);
-  while(lvl<target){lvl++;gained+=Math.max(1,Math.floor(hd/2)+1+con)+hl;if(asiLevels(k).includes(lvl))asiG+=2}
+  while(lvl<target){lvl++;gained+=Math.max(1,Math.floor(hd/2)+1+con)+hl;if(asiLevels(k).includes(lvl)||(lvl===2&&(k==='paladin'||k==='rodeur')))asiG+=1}
   const patch={level:lvl,hpMax:num(c.hpMax,10)+gained,hp:num(c.hp)+gained};
-  if(asiG){patch.asi=num(c.asi)+asiG;if(num(c.asi)<=0)patch.asiUp=Object.fromEntries(AB.map(([x])=>[x,0]))}
   const t=slotsFor(k,lvl);
   if(t){const sl={};for(let l=1;l<=9;l++){const m=t[l-1]||0;sl[l]={m,u:Math.min(num(c.slots?.[l]?.u),m)}}patch.slots=sl;if(!c.spAb||c.spAb==='int')patch.spAb=CLS[k].ab}
   return{patch,gained,asiG};
 }
-const levelMsg=(c,r)=>{const S2=SUBCLS[classKey(c.cls)],sub=S2&&!c.subcls&&num(c.level,1)<S2.lv&&r.patch.level>=S2.lv;return`${c.name} passe au niveau ${r.patch.level} ! +${r.gained} PV max${r.asiG?`, +${r.asiG} points de caractéristique à répartir`:''}${r.patch.slots?', emplacements de sorts mis à jour':''}.${sub?` ✨ ${c.name} peut maintenant choisir sa sous-classe (${S2.n.toLowerCase()}) sur sa fiche !`:''}`};
+const levelMsg=(c,r)=>{const S2=SUBCLS[classKey(c.cls)],sub=S2&&!c.subcls&&num(c.level,1)<S2.lv&&r.patch.level>=S2.lv;return`${c.name} passe au niveau ${r.patch.level} ! +${r.gained} PV max${r.asiG?`, ✨ ${r.asiG>1?r.asiG+' dons':'un don'} à choisir`:''}${r.patch.slots?', emplacements de sorts mis à jour':''}.${sub?` ✨ ${c.name} peut maintenant choisir sa sous-classe (${S2.n.toLowerCase()}) sur sa fiche !`:''}`};
 const SAVES={barbare:['str','con'],barde:['dex','cha'],clerc:['wis','cha'],druide:['int','wis'],ensorceleur:['con','cha'],guerrier:['str','con'],
   magicien:['int','wis'],moine:['str','dex'],occultiste:['wis','cha'],paladin:['wis','cha'],rodeur:['str','dex'],roublard:['dex','int'],artificier:['con','int']};
 const RACES={
@@ -441,8 +440,8 @@ function applyRace(c,race,sub){
   if(hpd){p.hpMax=Math.max(1,num(c.hpMax)+hpd);p.hp=Math.max(0,num(c.hp)+hpd)}
   return p;
 }
-const isTough=c=>/^Robuste/.test(String(c?.ofeat||''));
-const initMod=c=>mod(c.dex)+(/^Vigilant/.test(String(c?.ofeat||''))?prof(c.level):0);
+const isTough=c=>/^Robuste/.test(String(c?.ofeat||''))||(c?.feats||[]).some(f=>/^Robuste/.test(f.n));
+const initMod=c=>mod(c.dex)+(/^Vigilant/.test(String(c?.ofeat||''))||(c?.feats||[]).some(f=>/^Vigilant/.test(f.n))?prof(c.level):0);
 function applyClass(c,cls){
   const k=classKey(cls),C=CLS[k],p={cls};if(!C)return p;
   p.saves=Object.fromEntries(AB.map(([a])=>[a,SAVES[k].includes(a)]));
@@ -1035,6 +1034,7 @@ function buildSheet(){
     <div><label for="f-bg">Historique</label><input id="f-bg" data-f="bg" readonly title="Choisi à la création du personnage"></div>
   </div>
   <p class="mut" id="subclsTxt" style="margin:0"></p>
+  <div id="featBox" class="row" style="gap:6px;align-items:center"></div>
   <p class="mut" id="raceTxt" style="margin:0"></p>
   <div class="lvl">
     <div class="row" style="justify-content:space-between"><b id="lvlTxt">Niveau 1</b><span class="mut" id="xpTxt"></span></div>
@@ -1111,6 +1111,7 @@ function buildSheet(){
     const c=local(),pb=prof(c.level),ds=b.dataset;
     if(ds.spick!=null){if(spopI===+ds.spick)return closeSpop();openSpop(b,+ds.spick)}
     else if(ds.st){sheetTab=ds.st;closeSpop();showTab()}
+    else if(b.id==='bFeat'){featSnooze='';openFeat(c)}
     else if(ds.ck){d20(`${c.name} · ${ABN[ds.ck]}`,mod(c[ds.ck]))}
     else if(ds.sv){d20(`${c.name} · sauvegarde ${ABN[ds.sv]}`,mod(c[ds.sv])+(c.saves?.[ds.sv]?pb:0))}
     else if(ds.sk){const s=SK.find(x=>x[0]==ds.sk);d20(`${c.name} · ${s[1]}`,mod(c[s[2]])+(c.skills?.[s[0]]?pb:0))}
@@ -1219,6 +1220,8 @@ function fillSheet(){
   let c=local();const act=document.activeElement,L=$('#left');
   if(!pend.spells&&!$('#L-spells')?.contains(act)){const ns=syncSpells(c);if(ns){queue({spells:ns});c=local()}}
   fillSubcls(c);
+  if(c.created!==false&&c.cls&&!c.ofeat&&c.featLvl0==null&&!(c.feats||[]).length&&!pend.featLvl0){queue({featLvl0:num(c.level,1)});c=local()}
+  renderFeats(c);
   for(const el of L.querySelectorAll('[data-f]'))if(el!==act&&!(el.dataset.f in pend)){const v=c[el.dataset.f]??(el.dataset.f==='spAb'?'int':'');if(el.value!=String(v))el.value=v}
   if(act!==$('#f-race')){setSel($('#f-race'),c.race||'');}
   if(act!==$('#f-sub'))fillSubs(c.race,c.subrace);
@@ -1344,11 +1347,222 @@ function fillSubcls(c){const el=$('#f-subcls');if(!el)return;const k=classKey(c.
   if(early&&el.options[0])el.options[0].textContent=`Disponible au niveau ${S2.lv}`;
   else if(S2&&el.options[0])el.options[0].textContent='À choisir';
 }
+/* ---------- Dons (règles 2024) ---------- */
+const ANY='any',ICM=['int','wis','cha'],SD=['str','dex'];
+const FEAT_DB=[
+ {n:'Vigilant',k:'origin',d:'Ajoute ton bonus de maîtrise à l’initiative ; tu peux échanger ton initiative avec un allié.'},
+ {n:'Artisan',k:'origin',d:'Maîtrise de 3 outils d’artisan, 20 % de réduction sur les objets non magiques, fabrication rapide.'},
+ {n:'Guérisseur',k:'origin',d:'Avec une trousse de soins, un allié dépense un dé de vie pour récupérer des PV ; tu relances les 1 sur les dés de soins.'},
+ {n:'Chanceux',k:'origin',d:'Autant de points de chance que ton bonus de maîtrise par repos long : avantage sur un d20, ou désavantage à une attaque contre toi.'},
+ {n:'Initié à la magie',k:'origin',rep:1,ch:{mi:1},d:'2 tours de magie et 1 sort de niveau 1 de la liste du clerc, du druide ou du magicien. Le sort se lance une fois gratuitement par repos long.'},
+ {n:'Musicien',k:'origin',d:'Maîtrise de 3 instruments ; après un repos, tu donnes l’inspiration héroïque à des alliés en jouant.'},
+ {n:'Agresseur sauvage',k:'origin',d:'Une fois par tour, relance les dés de dégâts de ton arme et garde le meilleur résultat.'},
+ {n:'Doué',k:'origin',rep:1,ch:{skills:3},d:'Maîtrise de 3 compétences au choix.'},
+ {n:'Bagarreur de taverne',k:'origin',d:'Mains nues 1d4 + FOR, relance les 1 aux dégâts, tu peux pousser la cible de 1,5 m.'},
+ {n:'Robuste',k:'origin',d:'+2 PV max par niveau (appliqué automatiquement).'},
+ {n:'Amélioration de caractéristique',k:'general',rep:1,ch:{asi:1},d:'+2 à une caractéristique, ou +1 à deux caractéristiques (max 20).'},
+ {n:'Acteur',k:'general',ab:['cha'],pre:['cha'],d:'Avantage pour te faire passer pour quelqu’un d’autre, imitation des voix.'},
+ {n:'Athlète',k:'general',ab:SD,pre:SD,d:'Vitesse d’escalade, te relever ne coûte que 1,5 m, saut avec élan réduit.'},
+ {n:'Charge',k:'general',ab:SD,pre:SD,d:'Après 3 m en ligne droite, +1d8 dégâts ou repousser la cible de 3 m (1 fois par tour).'},
+ {n:'Chef cuisinier',k:'general',ab:['con','wis'],d:'Repas qui rendent des PV pendant le repos court, friandises qui donnent des PV temporaires.'},
+ {n:'Chef inspirant',k:'general',ab:['wis','cha'],pre:['wis','cha'],d:'Après un repos, jusqu’à 6 alliés gagnent des PV temporaires (niveau + modificateur).'},
+ {n:'Cogneur',k:'general',ab:['str','con'],d:'Dégâts contondants : tu pousses la cible de 1,5 m ; sur un critique, avantage contre elle.'},
+ {n:'Combattant à deux armes',k:'general',ab:SD,pre:SD,d:'Attaque en plus avec une arme non légère, dégainer deux armes à la fois.'},
+ {n:'Combattant monté',k:'general',ab:['str','dex','wis'],d:'Avantage contre les créatures plus petites que ta monture, tu la protèges.'},
+ {n:'Duelliste défensif',k:'general',ab:['dex'],pre:['dex'],d:'Réaction : ajoute ton bonus de maîtrise à ta CA contre une attaque au corps à corps.'},
+ {n:'Durable',k:'general',ab:['con'],d:'Avantage aux jets de sauvegarde contre la mort ; dépense un dé de vie en action bonus.'},
+ {n:'Élémentaliste',k:'general',ab:ICM,cast:1,rep:1,ch:{dmg:1},d:'Tes sorts du type choisi ignorent la résistance et leurs dés de 1 comptent comme des 2.'},
+ {n:'Empoisonneur',k:'general',ab:['dex','int'],d:'Tes dégâts de poison ignorent la résistance ; tu prépares des poisons puissants.'},
+ {n:'Esprit affûté',k:'general',ab:['int'],pre:['int'],ch:{skills:1,from:['arca','hist','inve','natu','reli']},d:'Une compétence de savoir en plus ; action Étudier en action bonus.'},
+ {n:'Expert en arbalète',k:'general',ab:['dex'],pre:['dex'],d:'Ignore le rechargement, pas de désavantage au corps à corps, attaque en plus avec une arbalète de poing.'},
+ {n:'Expert en compétences',k:'general',ab:ANY,ch:{skills:1},d:'Une compétence maîtrisée en plus et l’expertise (maîtrise doublée) dans une compétence.'},
+ {n:'Fin observateur',k:'general',ab:['int','wis'],pre:['int','wis'],ch:{skills:1,from:['inve','perc','pspi']},d:'Une compétence d’observation en plus ; action Chercher en action bonus.'},
+ {n:'Formation aux armes de guerre',k:'general',ab:SD,d:'Maîtrise des armes de guerre.'},
+ {n:'Formation aux armures légères',k:'general',ab:SD,d:'Maîtrise des armures légères et des boucliers.'},
+ {n:'Formation aux armures intermédiaires',k:'general',ab:SD,d:'Maîtrise des armures intermédiaires.'},
+ {n:'Formation aux armures lourdes',k:'general',ab:['str','con'],d:'Maîtrise des armures lourdes.'},
+ {n:'Furtif',k:'general',ab:['dex'],pre:['dex'],d:'Vision aveugle à 3 m, rater une attaque ne te révèle pas quand tu es caché.'},
+ {n:'Lanceur de rituels',k:'general',ab:ICM,pre:ICM,d:'Des sorts rituels toujours préparés, rituel rapide une fois par repos long.'},
+ {n:'Lutteur',k:'general',ab:SD,pre:SD,d:'Frappe et empoignade en une attaque, avantage contre la créature empoignée.'},
+ {n:'Mage de guerre',k:'general',ab:ICM,cast:1,d:'Avantage pour garder ta concentration, sort en guise d’attaque d’opportunité.'},
+ {n:'Maître d’armes',k:'general',ab:SD,ch:{weapon:1},d:'Tu gagnes la botte d’une arme de plus (changeable après un repos long).'},
+ {n:'Maître des armes d’hast',k:'general',ab:SD,pre:SD,d:'Attaque en action bonus avec le bout de l’arme d’hast, attaque quand on entre dans ton allonge.'},
+ {n:'Maître des armes lourdes',k:'general',ab:['str'],pre:['str'],d:'Ajoute ton bonus de maîtrise aux dégâts des armes lourdes ; attaque en plus après un critique ou une mise à terre.'},
+ {n:'Maître des armures intermédiaires',k:'general',ab:SD,d:'Ajoute jusqu’à +3 de DEX à ta CA en armure intermédiaire.'},
+ {n:'Maître des armures lourdes',k:'general',ab:['str','con'],d:'Réduis de ton bonus de maîtrise les dégâts contondants, perforants et tranchants subis.'},
+ {n:'Maître des boucliers',k:'general',ab:['str'],d:'Coup de bouclier pour repousser ou renverser, bouclier contre les sorts de zone.'},
+ {n:'Perforant',k:'general',ab:SD,d:'Relance un dé de dégâts perforants ; sur un critique, un dé de dégâts en plus.'},
+ {n:'Rapide',k:'general',ab:['dex','con'],pre:['dex','con'],d:'+3 m de vitesse (appliqué automatiquement), le terrain difficile ne te ralentit pas en Foncer.'},
+ {n:'Résilient',k:'general',ab:ANY,d:'Maîtrise des jets de sauvegarde de la caractéristique choisie (appliqué automatiquement).'},
+ {n:'Sentinelle',k:'general',ab:SD,pre:SD,d:'Tes attaques d’opportunité arrêtent la cible ; tu frappes qui attaque un allié près de toi.'},
+ {n:'Télékinésiste',k:'general',ab:ICM,d:'Main de mage invisible et améliorée, pousser une créature de 1,5 m en action bonus.'},
+ {n:'Télépathe',k:'general',ab:ICM,d:'Télépathie à 18 m, Détection des pensées une fois par repos long.'},
+ {n:'Tireur d’élite',k:'general',ab:['dex'],pre:['dex'],d:'Ignore les abris partiels et la longue portée, pas de désavantage au corps à corps.'},
+ {n:'Tireur de sorts',k:'general',ab:ICM,cast:1,ch:{atkc:1},d:'Portée de tes sorts d’attaque +18 m, ils ignorent les abris ; un tour de magie d’attaque en plus.'},
+ {n:'Touché par les fées',k:'general',ab:ICM,ch:{l1:1},d:'Foulée brumeuse et un sort de niveau 1 (divination ou enchantement), chacun gratuit une fois par repos long.'},
+ {n:'Touché par l’ombre',k:'general',ab:ICM,ch:{l1:1},d:'Invisibilité et un sort de niveau 1 (illusion ou nécromancie), chacun gratuit une fois par repos long.'},
+ {n:'Tranchant',k:'general',ab:SD,d:'Dégâts tranchants : vitesse de la cible -3 m ; sur un critique, désavantage à ses attaques.'},
+ {n:'Tueur de mages',k:'general',ab:SD,d:'Avantage contre la concentration des lanceurs de sorts que tu frappes, résistance mentale.'},
+ {n:'Archerie',k:'style',d:'+2 aux jets d’attaque à distance (appliqué automatiquement).'},
+ {n:'Défense',k:'style',d:'+1 à la CA quand tu portes une armure (appliqué automatiquement).'},
+ {n:'Duel',k:'style',d:'+2 aux dégâts avec une arme à une main et rien dans l’autre main.'},
+ {n:'Arme à deux mains',k:'style',d:'Avec une arme à deux mains, les 1 et 2 des dés de dégâts comptent comme des 3.'},
+ {n:'Combat à deux armes',k:'style',d:'Ajoute ton modificateur aux dégâts de l’attaque en plus.'},
+ {n:'Protection',k:'style',d:'Réaction avec un bouclier : désavantage à une attaque contre un allié proche.'},
+ {n:'Interception',k:'style',d:'Réaction : réduis de 1d10 + maîtrise les dégâts subis par un allié proche.'},
+ {n:'Combat en aveugle',k:'style',d:'Vision aveugle à 3 m.'},
+ {n:'Combat avec armes de lancer',k:'style',d:'+2 aux dégâts des armes de lancer, dégainer en lançant.'},
+ {n:'Combat à mains nues',k:'style',d:'Mains nues 1d6 + FOR (1d8 sans arme ni bouclier), 1d4 aux créatures empoignées.'},
+ {n:'Faveur de prouesse au combat',k:'epic',ab:ANY,d:'Une fois par tour, transforme une attaque ratée en touche.'},
+ {n:'Faveur de voyage dimensionnel',k:'epic',ab:ANY,d:'Téléportation de 9 m après l’action Attaquer ou Magie.'},
+ {n:'Faveur du destin',k:'epic',ab:ANY,d:'Ajoute ou retire 2d4 au d20 d’une créature (1 fois par repos court).'},
+ {n:'Faveur de résistance à l’énergie',k:'epic',ab:ANY,d:'Résistance à deux types de dégâts, renvoi de dégâts.'},
+ {n:'Faveur de fortitude',k:'epic',ab:ANY,d:'+40 PV max (appliqué automatiquement), soins renforcés.'},
+ {n:'Faveur de récupération',k:'epic',ab:ANY,d:'Revenir à la moitié de tes PV au lieu de tomber à 0 (1 fois par repos long), réserve de 10d10 de soins.'},
+ {n:'Faveur de compétence',k:'epic',ab:ANY,d:'Maîtrise de toutes les compétences, expertise dans une.'},
+ {n:'Faveur de vitesse',k:'epic',ab:ANY,d:'+9 m de vitesse (appliqué automatiquement), Se désengager en action bonus.'},
+ {n:'Faveur de vision véritable',k:'epic',ab:ANY,d:'Vision véritable à 18 m.'},
+ {n:'Faveur de l’esprit nocturne',k:'epic',ab:ANY,d:'Invisible dans la pénombre et les ténèbres, résistance aux dégâts hors lumière vive.'}
+];
+const FEAT_KIND={origin:'Don d’origine',general:'Don général',style:'Style de combat',epic:'Faveur épique'};
+const featBase=n=>String(n||'').replace(/ \(.*/,'');
+const featDef=n=>FEAT_DB.find(f=>f.n===featBase(n));
+const hasFeat=(c,n)=>(c?.feats||[]).some(f=>featBase(f.n)===n)||featBase(c?.ofeat)===n;
+const MI_LIST={clerc:'C',druide:'D',magicien:'M'};
+const DMG_T=['acide','feu','foudre','froid','tonnerre'];
+function featSlots(c){const k=classKey(c.cls),l=num(c.level,1),f0=num(c.featLvl0);
+  return{origin:c.ofeat?1+(c.race==='Humain'?1:0):0,style:(k==='guerrier'&&l>=1&&f0<1)||((k==='paladin'||k==='rodeur')&&l>=2&&f0<2)?1:0,
+    general:asiLevels(k).filter(x=>x<=l&&x<19&&x>f0).length,epic:l>=19&&f0<19?1:0}}
+function featPending(c){if(!c||c.created===false||!c.cls)return null;const S0=featSlots(c),F=c.feats||[];
+  for(const kd of['origin','style','general','epic']){const left=S0[kd]-F.filter(f=>f.k===kd).length;
+    if(left>0){const fixed=kd==='origin'&&!F.some(f=>f.k==='origin'&&f.bg)?c.ofeat:'';return{k:kd,fixed,left,total:Object.keys(S0).reduce((t,x)=>t+Math.max(0,S0[x]-F.filter(f=>f.k===x).length),0)}}}
+  return null}
+const featNeedsCh=n=>{const d=featDef(n);return!!(d&&(d.ch||(d.ab&&(d.ab===ANY||d.ab.length>1))))};
+let FW=null,featSnooze='';
+const featKey=c=>`${me?.charId}|${num(c.level,1)}|${(c.feats||[]).length}`;
+function featPrereq(c,d){
+  if(d.pre&&!d.pre.some(a=>num(c[a],10)>=13))return`Il faut ${d.pre.map(a=>ABS[a]).join(' ou ')} 13 ou plus.`;
+  if(d.cast&&!CLS[classKey(c.cls)]?.c&&!(c.spells||[]).length)return'Il faut savoir lancer des sorts.';
+  if(!d.rep&&hasFeat(c,d.n))return'Tu as déjà ce don.';
+  return'';
+}
+function openFeat(c,P){if(FW||WZ||$('#wiz'))return;P=P||featPending(c);if(!P)return;
+  FW={step:1,k:P.k,fixed:P.fixed||'',sel:P.fixed?featBase(P.fixed):'',ab:'',mi:{list:'',ab:'wis',can:[],l1:[]},skills:[],weapon:'',dmg:'',asiM:'2',a1:'',a2:'',spell:'',q:''};
+  if(P.fixed){const m=String(P.fixed).match(/\((clerc|druide|magicien)\)/);if(m)FW.mi.list=m[1]}
+  const el=document.createElement('div');el.id='wiz';el.dataset.feat='1';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Choix d’un don');
+  document.body.append(el);el.addEventListener('click',featClick);el.addEventListener('input',featInput);featRender()}
+function closeFeat(){FW=null;$('#wiz[data-feat]')?.remove()}
+const spTag=x=>`${esc(x.n)}<small>${x.l?'niveau '+x.l:'tour de magie'}${x.d?' · '+esc(x.d):''} · ${esc(String(x.t).slice(0,70))}</small>`;
+function featErr(c){const d=featDef(FW.sel);if(!d)return'Choisis un don.';if(FW.step===1)return featPrereq(c,d)&&!FW.fixed?featPrereq(c,d):'';
+  if(d.ab&&(d.ab===ANY||d.ab.length>1)&&!FW.ab)return'Choisis la caractéristique qui gagne +1.';
+  const ch=d.ch||{};
+  if(ch.asi){if(!FW.a1)return'Choisis la caractéristique.';if(FW.asiM==='11'&&(!FW.a2||FW.a2===FW.a1))return'Choisis deux caractéristiques différentes.'}
+  if(ch.mi){if(!FW.mi.list)return'Choisis la liste de sorts.';if(FW.mi.can.length!==2)return'Choisis 2 tours de magie.';if(FW.mi.l1.length!==1)return'Choisis 1 sort de niveau 1.'}
+  if(ch.skills&&FW.skills.length!==ch.skills)return`Choisis ${ch.skills} compétence${ch.skills>1?'s':''}.`;
+  if(ch.weapon&&FW.weapon==='')return'Choisis une arme.';
+  if(ch.dmg&&!FW.dmg)return'Choisis un type de dégâts.';
+  if((ch.l1||ch.atkc)&&!FW.spell)return'Choisis un sort.';
+  return''}
+function featRender(){const el=$('#wiz[data-feat]');if(!el||!FW)return;const c=local(),d=featDef(FW.sel);let body='';
+  const kinds=FW.k==='epic'?['epic','general']:[FW.k];
+  if(FW.step===1){
+    if(FW.fixed)body=`<p class="mut" style="margin:0">Ton historique (${esc(c.bg||'')}) te donne ce don d’origine${featNeedsCh(FW.fixed)?' : il reste quelques choix à faire.':'.'}</p>
+      <div class="wgrid"><button type="button" aria-pressed="true">${esc(FW.fixed)}<small>${esc(d?.d||'')}</small></button></div>`;
+    else{const list=FEAT_DB.filter(f=>kinds.includes(f.k)&&(!FW.q||f.n.toLowerCase().includes(FW.q.toLowerCase())||f.d.toLowerCase().includes(FW.q.toLowerCase())));
+      body=`<p class="mut" style="margin:0">${FW.k==='origin'?'Humain polyvalent : tu gagnes un don d’origine en plus.':FW.k==='style'?'Ta classe te donne un style de combat.':FW.k==='epic'?'Niveau 19 : choisis une faveur épique (ou un autre don).':`Niveau ${num(c.level,1)} : choisis un don. « Amélioration de caractéristique » donne +2 à une caractéristique ou +1 à deux.`}</p>
+      ${list.length>8||FW.q?`<input type="search" data-fq="1" placeholder="🔍 Chercher un don…" value="${esc(FW.q)}" aria-label="Chercher un don">`:''}
+      <div class="wgrid">${list.map(f=>{const er=featPrereq(c,f);return`<button type="button" data-fsel="${esc(f.n)}" aria-pressed="${FW.sel===f.n}"${er?' disabled style="opacity:.45"':''}>${esc(f.n)}<small>${f.ab?`+1 ${f.ab===ANY?'au choix':f.ab.map(a=>ABS[a]).join('/')} · `:''}${esc(f.d)}${er?' — '+esc(er):''}</small></button>`}).join('')}</div>`}
+  }else{const ch=d.ch||{};
+    body=`<h3>${esc(FW.fixed||d.n)}</h3><p class="mut" style="margin:0">${esc(d.d)}</p>`;
+    if(d.ab&&(d.ab===ANY||d.ab.length>1)){const A=d.ab===ANY?AB.map(a=>a[0]):d.ab,cap=d.k==='epic'?30:20;
+      body+=`<h3>+1 à une caractéristique</h3><div class="wgrid">${A.map(a=>`<button type="button" data-fab="${a}" aria-pressed="${FW.ab===a}"${num(c[a],10)>=cap?' disabled':''}>${ABN[a]}<small>${num(c[a],10)} → ${Math.min(cap,num(c[a],10)+1)}</small></button>`).join('')}</div>`}
+    else if(d.ab)body+=`<p class="mut" style="margin:0">+1 en ${ABN[d.ab[0]]} (${num(c[d.ab[0]],10)} → ${Math.min(20,num(c[d.ab[0]],10)+1)}).</p>`;
+    if(ch.asi)body+=`<div class="row"><button type="button" data-fasim="2" class="${FW.asiM==='2'?'pri':''}">+2 à une</button><button type="button" data-fasim="11" class="${FW.asiM==='11'?'pri':''}">+1 à deux</button></div>
+      <div class="wgrid">${AB.map(([a])=>{const on=FW.a1===a||FW.a2===a,v=num(c[a],10);return`<button type="button" data-fasi="${a}" aria-pressed="${on}"${v>=20||(FW.asiM==='2'&&v>=19)?' disabled':''}>${ABN[a]}<small>${v} → ${on?Math.min(20,v+(FW.asiM==='2'?2:1)):v}</small></button>`}).join('')}</div>`;
+    if(ch.mi){const L=MI_LIST[FW.mi.list];
+      if(!FW.fixed)body+=`<h3>Liste de sorts</h3><div class="row">${Object.keys(MI_LIST).map(x=>`<button type="button" data-fmil="${x}" class="${FW.mi.list===x?'pri':''}">${x[0].toUpperCase()+x.slice(1)}</button>`).join('')}</div>`;
+      body+=`<h3>Caractéristique d’incantation</h3><div class="row">${ICM.map(a=>`<button type="button" data-fmia="${a}" class="${FW.mi.ab===a?'pri':''}">${ABN[a]}</button>`).join('')}</div>`;
+      if(L){const has=new Set((c.spells||[]).map(x=>x.n));
+        body+=`<h3>2 tours de magie (${FW.mi.can.length}/2)</h3><div class="wgrid">${SPELL_DB.filter(x=>x.l===0&&!x.f&&x.c.includes(L)&&!has.has(x.n)).map(x=>`<button type="button" data-fmic="${esc(x.n)}" aria-pressed="${FW.mi.can.includes(x.n)}">${spTag(x)}</button>`).join('')}</div>
+        <h3>1 sort de niveau 1 (${FW.mi.l1.length}/1)</h3><div class="wgrid">${SPELL_DB.filter(x=>x.l===1&&!x.f&&x.c.includes(L)&&!has.has(x.n)).map(x=>`<button type="button" data-fmi1="${esc(x.n)}" aria-pressed="${FW.mi.l1.includes(x.n)}">${spTag(x)}</button>`).join('')}</div>`}}
+    if(ch.skills){const from=ch.from||SK.map(s2=>s2[0]);
+      body+=`<h3>Compétence${ch.skills>1?'s':''} (${FW.skills.length}/${ch.skills})</h3><div class="wgrid">${SK.filter(s2=>from.includes(s2[0])).map(([k,n,a])=>{const had=!!c.skills?.[k];return`<button type="button" data-fsk="${k}" aria-pressed="${FW.skills.includes(k)}"${had?' disabled':''}>${n}<small>${ABS[a]}${had?' · déjà maîtrisée':''}</small></button>`}).join('')}</div>`}
+    if(ch.weapon){const A=(c.attacks||[]).map((a,i)=>({a,i})).filter(({a})=>!/botte :/.test(a.n));
+      body+=`<h3>Arme qui gagne sa botte</h3>${A.length?`<div class="wgrid">${A.map(({a,i})=>{const W2=WEAPONS[a.n.replace(/\s*\(.*/,'')];return`<button type="button" data-fwp="${i}" aria-pressed="${FW.weapon===String(i)}"${W2?.[4]?'':' disabled'}>${esc(a.n.replace(/\s*\(.*/,''))}<small>${W2?.[4]?'botte : '+W2[4]+' — '+MASTERY[W2[4]]:'pas de botte connue'}</small></button>`}).join('')}</div>`:'<p class="mut">Aucune arme sans botte sur ta fiche.</p><button type="button" data-fwp="-1">Choisir plus tard</button>'}`}
+    if(ch.dmg)body+=`<h3>Type de dégâts</h3><div class="row">${DMG_T.map(t=>`<button type="button" data-fdmg="${t}" class="${FW.dmg===t?'pri':''}">${t}</button>`).join('')}</div>`;
+    if(ch.l1||ch.atkc){const has=new Set((c.spells||[]).map(x=>x.n)),L=ch.atkc?SPELL_DB.filter(x=>x.l===0&&SPK_RAW[x.n]==='a'):SPELL_DB.filter(x=>x.l===1&&!x.f&&!x.w);
+      body+=`<h3>${ch.atkc?'Un tour de magie d’attaque':'Un sort de niveau 1'+(featBase(d.n)==='Touché par les fées'?' (divination ou enchantement)':' (illusion ou nécromancie)')}</h3>
+      <input type="search" data-fsq="1" placeholder="🔍 Chercher un sort…" value="${esc(FW.q)}" aria-label="Chercher un sort">
+      <div class="wgrid">${L.filter(x=>!has.has(x.n)&&(!FW.q||x.n.toLowerCase().includes(FW.q.toLowerCase()))).map(x=>`<button type="button" data-fsp="${esc(x.n)}" aria-pressed="${FW.spell===x.n}">${spTag(x)}</button>`).join('')}</div>`}
+    if(!featNeedsCh(d.n))body+=`<p class="mut" style="margin:0">Aucun choix à faire : clique sur « Valider le don ».</p>`;
+  }
+  const err=featErr(c),P=featPending(c);
+  el.innerHTML=`<div class="box"><h2>✨ ${FEAT_KIND[FW.k]}${P&&P.total>1?` <span class="mut" style="font-size:15px">(${P.total} à choisir)</span>`:''}</h2>
+    <div class="wsteps"><span class="${FW.step===1?'on':''}">1. Don</span><span class="${FW.step===2?'on':''}">2. Choix et validation</span></div>
+    ${body}
+    <div class="wnav">${FW.step>1&&!FW.fixed?'<button type="button" data-fprev="1">◀ Retour</button>':'<button type="button" data-flater="1">Plus tard</button>'}
+    ${FW.step===1?'<button type="button" class="pri" data-fnext="1">Suivant ▶</button>':'<button type="button" class="gold" data-fok="1">Valider le don</button>'}</div>
+    ${err?`<p class="mut" style="margin:0;text-align:end">${esc(err)}</p>`:''}</div>`}
+function featClick(e){const b=e.target.closest('button');if(!b||!FW||b.disabled)return;const D=b.dataset,c=local(),tog=(arr,v,n)=>{const i=arr.indexOf(v);if(i>=0)arr.splice(i,1);else{if(arr.length>=n)arr.shift();arr.push(v)}};
+  if(D.fsel){FW.sel=D.fsel;FW.ab='';FW.q=''}
+  else if(D.fab)FW.ab=D.fab;
+  else if(D.fasim){FW.asiM=D.fasim;FW.a1='';FW.a2=''}
+  else if(D.fasi){const a=D.fasi;if(FW.asiM==='2'){FW.a1=a;FW.a2=''}else if(FW.a1===a)FW.a1=FW.a2,FW.a2='';else if(FW.a2===a)FW.a2='';else if(!FW.a1)FW.a1=a;else FW.a2=a}
+  else if(D.fmil){FW.mi.list=D.fmil;FW.mi.can=[];FW.mi.l1=[]}
+  else if(D.fmia)FW.mi.ab=D.fmia;
+  else if(D.fmic)tog(FW.mi.can,D.fmic,2);
+  else if(D.fmi1)FW.mi.l1=[D.fmi1];
+  else if(D.fsk)tog(FW.skills,D.fsk,(featDef(FW.sel).ch||{}).skills||1);
+  else if(D.fwp)FW.weapon=D.fwp;
+  else if(D.fdmg)FW.dmg=D.fdmg;
+  else if(D.fsp)FW.spell=D.fsp;
+  else if(D.fnext){const er=featErr(c);if(er)return toast(er);FW.step=2;FW.q='';$('#wiz').scrollTop=0;
+    const d=featDef(FW.sel);if(d.ab&&d.ab!==ANY&&d.ab.length===1)FW.ab=d.ab[0]}
+  else if(D.fprev){FW.step=1;FW.q=''}
+  else if(D.flater){featSnooze=featKey(c);closeFeat();toast('Tu pourras choisir ton don plus tard avec le bouton ✨ sur ta fiche.');return}
+  else if(D.fok){const er=featErr(c);if(er)return toast(er);applyFeat(c);return}
+  else return;
+  featRender()}
+function featInput(e){const t=e.target;if(!FW)return;if(t.dataset.fq!=null||t.dataset.fsq!=null){FW.q=t.value;featRender();const n=$('#wiz [type=search]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}}}
+function applyFeat(c){const d=featDef(FW.sel),ch=d.ch||{},lvl=num(c.level,1),p={},bits=[];
+  const name=FW.fixed||(ch.mi?`${d.n} (${FW.mi.list})`:ch.dmg?`${d.n} (${FW.dmg})`:d.n);
+  const cap=d.k==='epic'?30:20,oldCon=mod(c.con);
+  const inc=(a,v)=>{const nv=Math.min(cap,num(p[a]??c[a],10)+v);if(nv!==num(c[a],10)){p[a]=nv;bits.push(`${ABS[a]} ${nv}`)}};
+  if(d.ab)inc(d.ab===ANY||d.ab.length>1?FW.ab:d.ab[0],1);
+  if(ch.asi){if(FW.asiM==='2')inc(FW.a1,2);else{inc(FW.a1,1);inc(FW.a2,1)}}
+  let hp=0;
+  if(p.con!=null)hp+=(mod(p.con)-oldCon)*lvl;
+  if(d.n==='Robuste'&&!(FW.fixed&&featBase(c.ofeat)==='Robuste'))hp+=2*lvl;
+  if(d.n==='Faveur de fortitude')hp+=40;
+  if(hp){p.hpMax=num(c.hpMax)+hp;p.hp=num(c.hp)+hp;bits.push(`PV max ${p.hpMax}`)}
+  if(d.n==='Rapide'){p.speed=num(c.speed,9)+3;bits.push(`vitesse ${fm(p.speed)} m`)}
+  if(d.n==='Faveur de vitesse'){p.speed=num(c.speed,9)+9;bits.push(`vitesse ${fm(p.speed)} m`)}
+  if(d.n==='Résilient'){p.saves={...(c.saves||{}),[FW.ab]:true};bits.push(`sauvegarde de ${ABS[FW.ab]} maîtrisée`)}
+  if(d.n==='Défense'){p.ac=num(c.ac,10)+1;bits.push(`CA ${p.ac}`)}
+  if(d.n==='Faveur de compétence'){p.skills=Object.fromEntries(SK.map(([k])=>[k,true]));bits.push('toutes les compétences maîtrisées')}
+  if(ch.skills&&FW.skills.length){p.skills={...(c.skills||{}),...(p.skills||{}),...Object.fromEntries(FW.skills.map(k=>[k,true]))};bits.push(FW.skills.map(k=>SK.find(z=>z[0]===k)[1]).join(', '))}
+  if(d.n==='Archerie'||(ch.weapon&&+FW.weapon>=0)){const at=structuredClone(c.attacks||[]);
+    if(d.n==='Archerie')at.forEach(a=>{if(/portée/.test(a.n)){a.b=sign(num(String(a.b).replace(/\s/g,''))+2)}});
+    if(ch.weapon&&+FW.weapon>=0){const a=at[+FW.weapon],W2=WEAPONS[a.n.replace(/\s*\(.*/,'')];if(W2?.[4]){a.n=a.n.replace(/\)$/,`, botte : ${W2[4]})`);if(!/\(/.test(a.n))a.n+=` (botte : ${W2[4]})`;bits.push(`botte ${W2[4]}`)}}
+    p.attacks=at;if(d.n==='Archerie')bits.push('+2 aux attaques à distance')}
+  const sp=[];
+  if(ch.mi){const tag=`${name}, ${ABS[FW.mi.ab]}`;for(const n of[...FW.mi.can,...FW.mi.l1]){const x=SPELL_DB.find(z=>z.n===n);if(x)sp.push({n:x.n,l:x.l,p:true,d:x.d,t:`${x.t} (${tag}${x.l?', 1 fois gratuit par repos long':''})`,up:x.up,feat:1})}}
+  if(ch.l1||ch.atkc){const x=SPELL_DB.find(z=>z.n===FW.spell),y=ch.l1?SPELL_DB.find(z=>z.n===(featBase(d.n)==='Touché par les fées'?'Foulée brumeuse':'Invisibilité')):null;
+    for(const z of[y,x])if(z&&!(c.spells||[]).some(s2=>s2.n===z.n))sp.push({n:z.n,l:z.l,p:true,d:z.d,t:`${z.t} (${name}${z.l?', 1 fois gratuit par repos long':''})`,up:z.up,feat:1})}
+  if(sp.length){p.spells=[...(c.spells||[]),...sp];bits.push('sorts : '+sp.map(x=>x.n).join(', '))}
+  p.feats=[...(c.feats||[]),{n:name,k:FW.k==='epic'&&d.k!=='epic'?'epic':FW.k,lvl,...(FW.fixed?{bg:1}:{}),...(FW.ab?{ab:FW.ab}:{})}];
+  queue(p);flush();sysLog(`✨ ${c.name} obtient le don « ${name} »${bits.length?' : '+bits.join(' · '):''}.`);
+  const k2=FW.k;closeFeat();toast(`Don « ${name} » ajouté à ta fiche.`);
+  setTimeout(()=>{fillSheet();if(typeof renderList==='function'){renderList('spells',local().spells||[]);renderList('attacks',local().attacks||[])}},50)}
+function renderFeats(c){const box=$('#featBox');if(!box)return;const P=featPending(c),F=c.feats||[];
+  const list=F.map(f=>`<span class="badge" title="${esc(featDef(f.n)?.d||'')}">${esc(f.n)}</span>`).join(' ');
+  box.innerHTML=`${F.length?`<b style="font-size:13px">Dons :</b> ${list}`:''}${P?` <button type="button" class="gold" id="bFeat">✨ Choisir un don (${P.total})</button>`:''}`;
+  if(P&&c.created!==false&&!FW&&!WZ&&featSnooze!==featKey(c))setTimeout(()=>openFeat(local()),300)}
 let WZ=null;
 const STD=[15,14,13,12,10,8],zeros=()=>Object.fromEntries(AB.map(([k])=>[k,0]));
 const bonusTxt=b=>Object.entries(b).map(([k,v])=>`${ABS[k]} +${v}`).join(', ');
 function openWiz(c){
-  if(WZ)return;
+  if(WZ)return;if(FW)closeFeat();
   WZ={step:1,name:c.name||me.name,race:RACES[c.race]?c.race:'',sub:c.subrace||'',cls:CLS_NAMES.includes(c.cls)?c.cls:'',subcls:c.subcls||'',bg:BACKGROUNDS[c.bg]?c.bg:'',bgm:'21',b2:BACKGROUNDS[c.bg]?.ab[0]||'',b1:BACKGROUNDS[c.bg]?.ab[1]||'',bgeq:0,eq:[],gear:true,mode:'pb',base:Object.fromEntries(AB.map(([k])=>[k,8])),std:{},pick:[]};
   const el=document.createElement('div');el.id='wiz';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Création de personnage');
   document.body.append(el);el.addEventListener('click',wizClick);el.addEventListener('input',wizInput);wizRender();
@@ -1463,8 +1677,8 @@ async function wizCreate(){
   const sc=wizScores(),rb=raceBonus(WZ.race,WZ.sub),lvl=num(c.level,1),k=classKey(WZ.cls);
   const B=BACKGROUNDS[WZ.bg],ofeat=B?.feat||'';
   const cp=applyClass({...c,race:WZ.race,subrace:WZ.sub,level:lvl,...sc,hp:1,hpMax:0,ofeat},WZ.cls);
-  const pts=asiLevels(k).filter(l=>l<=lvl).length*2;
-  const p={...cp,name:WZ.name.trim().slice(0,40),race:WZ.race,subrace:WZ.sub,subcls:WZ.subcls||'',bg:WZ.bg,...sc,speed:rb.speed||9,ac:10+mod(sc.dex),asi:pts,asiMax:pts,asiUp:zeros(),hdUsed:0,created:true,ofeat};
+  const pts=0;
+  const p={...cp,name:WZ.name.trim().slice(0,40),race:WZ.race,subrace:WZ.sub,subcls:WZ.subcls||'',bg:WZ.bg,...sc,speed:rb.speed||9,ac:10+mod(sc.dex),asi:pts,asiMax:pts,asiUp:zeros(),hdUsed:0,created:true,ofeat,feats:ofeat&&!featNeedsCh(ofeat)?[{n:ofeat,k:'origin',lvl,bg:1}]:[]};
   if(B){p.skills=Object.fromEntries(SK.map(([s2])=>[s2,B.sk.includes(s2)]));
     const Rc=RACES[WZ.race],line=`Historique : ${WZ.bg} — don d’origine « ${B.feat} » : ${featTxt(B.feat)} Outil : ${B.tool}.\nEspèce : ${WZ.sub?WZ.race+' ('+WZ.sub+')':WZ.race} — ${Rc?.t||''} ${Rc?.subs?.[WZ.sub]?.t||''}`.trim(),old=String(c.notes||'').split('\n').filter(l=>!l.startsWith('Historique : ')&&!l.startsWith('Espèce : ')).join('\n').trim();
     p.notes=(line+(old?'\n'+old:'')).slice(0,5000)}
