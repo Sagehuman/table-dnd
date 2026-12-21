@@ -165,7 +165,10 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
 #combatBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--red) 12%,var(--panel));border:1px solid var(--line);font-size:14px}
 #combatBar.hide,#placeBar.hide{display:none}
 #placeBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--gold) 22%,var(--panel));border:2px solid var(--gold);font-size:14px}
-.board.placing,.board.placing .tok{cursor:crosshair}
+.board.placing,.board.placing .tok,.board.aiming,.board.aiming .tok{cursor:crosshair}
+.board.picking .tok{cursor:pointer}.board.picking .tok>*{box-shadow:0 0 0 3px var(--gold),0 0 10px var(--gold)}
+.terrain i.aoe{background:rgba(214,40,40,.33);box-shadow:inset 0 0 0 1px rgba(214,40,40,.6)}.terrain i.aoe.bad{background:rgba(110,110,110,.35);box-shadow:none}
+.tok.aoeHit>*{box-shadow:0 0 0 3px #d62828,0 0 14px #d62828}
 .terrain i.ghost{border:2px dashed var(--gold);background:color-mix(in srgb,var(--gold) 25%,transparent);border-radius:50%;box-sizing:border-box}
 .terrain i.ghost.bad{border-color:#c0392b;background:rgba(192,57,43,.25)}#combatBar.me{outline:2px solid var(--gold)}
 .board.edit{cursor:crosshair;outline:3px dashed var(--gold);outline-offset:-3px}
@@ -766,7 +769,7 @@ function openSpop(btn,i){
   box.onclick=e=>{const b=e.target.closest('button[data-n]');if(!b||b.disabled)return;const n=b.dataset.n;closeSpop();pickSpell(i,n)};
   setTimeout(()=>inp.focus({preventScroll:true}),0);
 }
-document.addEventListener('pointerdown',e=>{const p=$('#spop');if(p&&!p.contains(e.target)&&!e.target.closest('[data-spick]'))closeSpop()},true);
+document.addEventListener('pointerdown',e=>{const p=$('#spop');if(p&&!p.contains(e.target)&&!e.target.closest('[data-spick]')&&!(tokPick&&e.target.closest('#board .tok')))closeSpop()},true);
 addEventListener('resize',()=>spopPos&&spopPos());addEventListener('scroll',()=>spopPos&&spopPos(),true);
 function spellFormula(c,x,lvl){
   const parts=[];let label='';
@@ -870,6 +873,7 @@ function rollExpr(expr,adv=''){
 }
 async function roll(label,expr,adv=''){
   const r=rollExpr(expr,adv);
+  if(r&&r.nat===1&&me&&me.role!=='mj'&&/^1d20/i.test(String(expr).replace(/\s/g,''))&&S.chars.get(me.charId)?.race==='Halfelin'){const r2=rollExpr(expr,adv);if(r2){label+=` · Chanceux : le 1 est relancé (→ ${r2.nat})`;Object.assign(r,r2)}}
   if(!r){toast('Formule de dés invalide (ex. : 1d20+5, 2d6+3)');return null}
   const secret=me.role==='mj'&&$('#dSecret').checked;
   const advTxt=adv==='adv'?' (avantage)':adv==='dis'?' (désavantage)':'';
@@ -1166,7 +1170,7 @@ function buildSheet(){
       if(wOn&&String(x.d||'').trim()&&num(x.l)>0)return smiteFlow(b,c,x);
       const doRoll=(lvl,tn='')=>{if(NOROLL.has(x.n)&&!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}${tn?' → '+tn:''}`,F.f)};
       const effect=(lvl,tgs)=>{if(K&&String(x.d||'').trim()&&tgs&&tgs.length)spellEffect(c,x,lvl,tgs);else{const tn=tgs&&tgs.length?tgs.map(t=>t.self?'lui-même':t.n).join(', '):'';if(tn)setTimeout(()=>sysLog(`${c.name} cible ${tn} avec ${x.n}.`),300);setTimeout(()=>doRoll(lvl,tn),tn?700:0)}};
-      const tgFor=()=>wOn?Promise.resolve(false):K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):pickTargets(b,x.n,{multi:true,any:true,range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:false,area:AREA_SP.has(x.n)}:null});
+      const tgFor=()=>wOn?Promise.resolve(false):AREA_DEF[x.n]&&myTok()?pickArea(AREA_DEF[x.n],x.n):K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):pickTargets(b,x.n,{multi:true,any:true,range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:false,area:AREA_SP.has(x.n)}:null});
       (async()=>{
         if(!l){const tgs=await tgFor();if(tgs===null)return;sysLog(`${c.name} lance ${x.n} (tour de magie).`);setTimeout(()=>effect(0,tgs),300);return}
         const use=await askLevel(b,c,x,true);if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
@@ -1917,6 +1921,7 @@ function freeCell(){
   return{x:cx,y:cy}}
 let placing=null,ghost=null;
 function addToken(label,color,ref=''){
+  if(aiming)aimEnd(null);
   if(editing)return toast('Termine d’abord l’édition de la carte.');
   placing={label,color,ref};ghost=null;
   const P=$('#placeBar');P.classList.remove('hide');
@@ -1983,11 +1988,12 @@ function renderView(){
   T.innerHTML=h1;
   let h2='';if(reachMap)for(const[k,dd]of reachMap){if(!dd)continue;const i=k.indexOf(','),x=+k.slice(0,i),y=+k.slice(i+1);if(x<x0||x>x1||y<y0||y>y1)continue;h2+=cellHtml(x,y,'r')}
   if(placing&&ghost)h2+=cellHtml(ghost.x,ghost.y,'ghost'+(occupied(ghost.x,ghost.y)||(blocked(ghost.x,ghost.y)&&me.role!=='mj')?' bad':''));
+  if(aiming&&aiming.cells)for(const k of aiming.cells){const i=k.indexOf(','),x=+k.slice(0,i),y=+k.slice(i+1);if(x<x0||x>x1||y<y0||y>y1)continue;h2+=cellHtml(x,y,'aoe'+(aiming.bad?' bad':''))}
   R.innerHTML=h2;
   const d=Math.max(10,Math.floor(c*.84));
   for(const el of B.querySelectorAll('.tok')){const t=S.tokens.get(el.dataset.id);if(!t)continue;
     const dr=dragging?.id===el.dataset.id&&dragging.x!=null,x=dr?dragging.x:num(t.x),y=dr?dragging.y:num(t.y);
-    el.style.left=((x-L.x)*c)+'px';el.style.top=((y-L.y)*c)+'px';el.style.width=c+'px';el.style.height=c+'px';
+    el.classList.toggle('aoeHit',!!aiming?.hitIds?.has(el.dataset.id)&&!aiming.bad);el.style.left=((x-L.x)*c)+'px';el.style.top=((y-L.y)*c)+'px';el.style.width=c+'px';el.style.height=c+'px';
     const sp=el.firstChild;sp.style.width=d+'px';sp.style.height=d+'px';sp.style.fontSize=Math.max(7,Math.round(d*.4))+'px'}
   $('#zTxt').textContent=Math.round(zoom*100)+' %';
 }
@@ -2004,7 +2010,7 @@ function setFull(on){
 $('#mapCtl').addEventListener('click',e=>{const b=e.target.closest('button[data-z]');if(!b)return;const z=b.dataset.z;
   if(z==='in')setZoom(zoom*1.25);else if(z==='out')setZoom(zoom/1.25);else if(z==='fit')setZoom(1);else if(z==='center')centerOn(false);else if(z==='full')setFull(!document.body.classList.contains('mapfull'))});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('mapfull'))setFull(false)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&placing){cancelPlace();return}if(e.key==='Escape'&&document.body.classList.contains('mapfull')&&!$('#spop')&&!$('#wiz'))setFull(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&aiming){aimEnd(null);return}if(e.key==='Escape'&&placing){cancelPlace();return}if(e.key==='Escape'&&document.body.classList.contains('mapfull')&&!$('#spop')&&!$('#wiz'))setFull(false)});
 $('#mapView').addEventListener('wheel',e=>{e.preventDefault();const r=$('#mapView').getBoundingClientRect();
   const trackpadPan=!e.ctrlKey&&(Math.abs(e.deltaX)>0||(e.deltaMode===0&&Math.abs(e.deltaY)<40));
   if(trackpadPan){const c=cs();cam={x:cam.x+e.deltaX/c,y:cam.y+e.deltaY/c};scheduleView();return}
@@ -2025,8 +2031,9 @@ const visFrac=()=>({x0:0,w:100,y0:0,h:100});
 $('#board').addEventListener('pointerdown',e=>{
   if(pinch)return;
   const el=e.target.closest('.tok');
-  const wantPan=!!placing||e.button===1||e.button===2||(editing&&tool==='pan')||(!editing&&!el);
-  if(wantPan){panning={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,id:e.pointerId,place:!!placing&&e.button===0};$('#mapView').classList.add('pan');$('#board').setPointerCapture(e.pointerId);return}
+  if(tokPick&&el&&e.button===0){e.preventDefault();tokPick(el.dataset.id);return}
+  const wantPan=!!placing||!!aiming||e.button===1||e.button===2||(editing&&tool==='pan')||(!editing&&!el);
+  if(wantPan){panning={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,id:e.pointerId,place:(!!placing||!!aiming)&&e.button===0};$('#mapView').classList.add('pan');$('#board').setPointerCapture(e.pointerId);return}
   if(editing){painting=true;$('#board').setPointerCapture(e.pointerId);paintAt(e);return}
   const t=S.tokens.get(el.dataset.id);if(!t)return;
   if(!canMove(t))return toast('Seul le MJ peut déplacer ce pion.');
@@ -2035,6 +2042,7 @@ $('#board').addEventListener('pointerdown',e=>{
 });
 $('#board').addEventListener('pointermove',e=>{
   if(pinch){if(dragging){const d0=dragging;dragging=null;d0.el.classList.remove('drag');scheduleView()}return}
+  if(aiming&&!panning&&!aiming.locked&&aiming.d.sh!=='aura'){const g=cellAt(e);if(!aiming.pt||aiming.pt.x!==g.x||aiming.pt.y!==g.y)aimUpdate(g)}
   if(placing&&!panning){const g=cellAt(e);if(!ghost||ghost.x!==g.x||ghost.y!==g.y){ghost=g;scheduleView()}}
   if(panning){if(e.pointerId!==panning.id)return;const c=cs();cam={x:panning.cx-(e.clientX-panning.x)/c,y:panning.cy-(e.clientY-panning.y)/c};scheduleView();return}
   if(painting){paintAt(e);return}
@@ -2043,7 +2051,7 @@ $('#board').addEventListener('pointermove',e=>{
 });
 const drop=e=>{
   if(panning){const pz=panning;panning=null;$('#mapView').classList.remove('pan');
-    if(pz.place&&e&&e.type==='pointerup'&&Math.hypot(e.clientX-pz.x,e.clientY-pz.y)<8){const{x,y}=cellAt(e);doPlace(x,y)}return}
+    if(pz.place&&e&&e.type==='pointerup'&&Math.hypot(e.clientX-pz.x,e.clientY-pz.y)<8){const{x,y}=cellAt(e);if(aiming){if(aiming.d.sh!=='aura'){aiming.locked=true;aimUpdate({x,y})}}else doPlace(x,y)}return}
   if(painting){painting=false;saveMap();return}
   if(!dragging)return;const{id,el,x,y}=dragging;dragging=null;el.classList.remove('drag');
   if(x!=null&&me.role!=='mj'&&blocked(x,y)){toast('Impossible : il y a un mur ou un obstacle sur cette case.');renderBoard();return}
@@ -2056,7 +2064,7 @@ const drop=e=>{
       const I=ini0();setInit({...I,used:num(I.used)+(dist??0)})}}
   if(x!=null){const t=S.tokens.get(id);if(t){t.x=x;t.y=y}scheduleView();W(db.doc(`games/${me.code}/tokens/${id}`).update({x,y})).catch(()=>renderBoard())}
 };
-$('#board').addEventListener('pointerleave',()=>{if(placing&&ghost&&!panning){ghost=null;scheduleView()}});
+$('#board').addEventListener('pointerleave',()=>{if(placing&&ghost&&!panning){ghost=null;scheduleView()}if(aiming&&!aiming.locked&&aiming.d.sh!=='aura'&&!panning){aiming.pt=null;aiming.cells=new Set();aiming.hits=[];aiming.hitIds=new Set();aimBar();scheduleView()}});
 $('#board').addEventListener('pointerup',drop);$('#board').addEventListener('pointercancel',drop);
 $('#board').addEventListener('dblclick',e=>{const el=e.target.closest('.tok');if(el&&me.role==='mj')W(db.doc(`games/${me.code}/tokens/${el.dataset.id}`).delete()).catch(()=>{})});
 
@@ -2092,12 +2100,13 @@ $('#combatBar').addEventListener('click',e=>{const b=e.target.closest('button[da
   const can=me.role==='mj'||ce.ref===me.charId;if(!can)return;
   if(b.dataset.cb==='dash'){setInit({...I,dash:true});sysLog(`${ce.n} utilise l’action Foncer : déplacement doublé.`)}
   else if(b.dataset.cb==='end')turn(1)});
+let tokPick=null;
 function popMenu(btn,html){return new Promise(res=>{
   closeSpop();const p=document.createElement('div');p.id='spop';p.setAttribute('role','dialog');p.innerHTML=html;p.style.gridTemplateRows='auto 1fr auto';document.body.appendChild(p);
   const r=btn.getBoundingClientRect(),W2=p.offsetWidth,H=p.offsetHeight;
   p.style.left=Math.min(Math.max(8,r.left),innerWidth-W2-8)+'px';let top=r.bottom+4;if(top+H>innerHeight-8)top=Math.max(8,r.top-H-4);p.style.top=top+'px';
-  const done=v=>{p.remove();document.removeEventListener('pointerdown',out,true);res(v)};
-  const out=e=>{if(!p.contains(e.target))done(null)};setTimeout(()=>document.addEventListener('pointerdown',out,true));
+  const done=v=>{p.remove();document.removeEventListener('pointerdown',out,true);tokPick=null;$('#board')?.classList.remove('picking');res(v)};
+  const out=e=>{if(!p.contains(e.target)&&!(tokPick&&e.target.closest?.('#board .tok')))done(null)};setTimeout(()=>document.addEventListener('pointerdown',out,true));
   p.onclick=e=>{const t=e.target.closest('button[data-t]');
     if(t&&t.disabled)return;
     if(t){t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')==='true'?'false':'true');const n=p.querySelectorAll('[data-t][aria-pressed="true"]').length,ok=p.querySelector('[data-v="ok"]');if(ok){ok.disabled=!n;ok.textContent=n?`Valider (${n})`:'Valider'}return}
@@ -2106,6 +2115,40 @@ function popMenu(btn,html){return new Promise(res=>{
   p.onkeydown=e=>{if(e.key==='Escape')done(null)};
   p.querySelector('.lst button')?.focus({preventScroll:true});
 })}
+// ----- Zones d'effet -----
+const AREA_DEF={'Mains brûlantes':{sh:'cone',r:4.5},'Couleurs dansantes':{sh:'cone',r:4.5},'Bras d’Hadar':{sh:'aura',r:3},'Vague tonnante':{sh:'line',r:4.5,w:4.5},'Fracassement':{sh:'sphere',r:3,rng:18},
+  'Sommeil':{sh:'sphere',r:1.5,rng:18},'Boule de feu':{sh:'sphere',r:6,rng:45},'Éclair':{sh:'line',r:30,w:1.5},'Esprits gardiens':{sh:'aura',r:4.5},'Faim d’Hadar':{sh:'sphere',r:6,rng:45},
+  'Tempête de grêle':{sh:'sphere',r:6,rng:90},'Tentacules noirs d’Evard':{sh:'sphere',r:3,rng:27},'Colonne de flamme':{sh:'sphere',r:3,rng:18},'Cône de froid':{sh:'cone',r:18},'Fléau d’insectes':{sh:'sphere',r:6,rng:90},
+  'Nuage mortel':{sh:'sphere',r:6,rng:36},'Cercle de mort':{sh:'sphere',r:18,rng:45},'Rayon de soleil':{sh:'line',r:18,w:1.5},'Boule de feu à retardement':{sh:'sphere',r:6,rng:45},'Embruns prismatiques':{sh:'cone',r:18},
+  'Explosion solaire':{sh:'sphere',r:18,rng:45},'Nuée de météores':{sh:'sphere',r:12,rng:1600},'Appel de la foudre':{sh:'sphere',r:1.5,rng:36}};
+const SHAPE_TXT=d=>d.sh==='sphere'?`sphère de ${fm(d.r)} m de rayon, à ${fm(d.rng)} m maximum`:d.sh==='cone'?`cône de ${fm(d.r)} m`:d.sh==='aura'?`zone de ${fm(d.r)} m autour de toi`:`ligne de ${fm(d.r)} m${d.w>1.5?` (${fm(d.w)} m de large)`:''}`;
+let aiming=null;
+function areaCells(d,org,pt){const out=new Set();if(!pt&&d.sh!=='aura')return{cells:out,bad:false};
+  if(d.sh==='sphere'){const bad=Math.max(Math.abs(pt.x-org.x),Math.abs(pt.y-org.y))*SQ>d.rng,R=d.r/SQ;
+    for(let x=Math.floor(pt.x-R);x<=Math.ceil(pt.x+R);x++)for(let y=Math.floor(pt.y-R);y<=Math.ceil(pt.y+R);y++)if(Math.hypot(x-pt.x,y-pt.y)<=R+.01)out.add(x+','+y);return{cells:out,bad}}
+  const R=d.r/SQ;
+  if(d.sh==='aura'){for(let x=org.x-Math.ceil(R);x<=org.x+Math.ceil(R);x++)for(let y=org.y-Math.ceil(R);y<=org.y+Math.ceil(R);y++)if((x!==org.x||y!==org.y)&&Math.hypot(x-org.x,y-org.y)<=R+.01)out.add(x+','+y);return{cells:out,bad:false}}
+  let vx=pt.x-org.x,vy=pt.y-org.y;const L=Math.hypot(vx,vy);if(!L)return{cells:out,bad:true};vx/=L;vy/=L;
+  for(let x=org.x-Math.ceil(R)-1;x<=org.x+Math.ceil(R)+1;x++)for(let y=org.y-Math.ceil(R)-1;y<=org.y+Math.ceil(R)+1;y++){if(x===org.x&&y===org.y)continue;
+    const dx=x-org.x,dy=y-org.y,al=dx*vx+dy*vy,pp=Math.abs(dx*vy-dy*vx);if(al<=0||al>R+.3)continue;
+    if(d.sh==='cone'?pp<=al/2+.05:pp<=(d.w||1.5)/SQ/2+.1)out.add(x+','+y)}
+  return{cells:out,bad:false}}
+function tgtOfTok(tid,t,mineT){const m=t.ref?S.mons.get(t.ref):null,c2=t.ref?S.chars.get(t.ref):null,self=!!(t.ref&&t.ref===me.charId);
+  return{n:self?(c2?.name||t.label):t.label,self,ref:t.ref||'',tid,kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:mineT?Math.max(Math.abs(num(t.x)-num(mineT.x)),Math.abs(num(t.y)-num(mineT.y)))*SQ:null,down:!!m&&num(m.hp)<=0}}
+function aimUpdate(pt){if(!aiming)return;const mt=myTok();aiming.pt=pt;const r=areaCells(aiming.d,{x:num(mt.x),y:num(mt.y)},pt);aiming.cells=r.cells;aiming.bad=r.bad;
+  aiming.hits=[];aiming.hitIds=new Set();if(!r.bad)for(const[tid,t]of S.tokens)if(r.cells.has(num(t.x)+','+num(t.y))){aiming.hits.push(tgtOfTok(tid,t,mt));aiming.hitIds.add(tid)}
+  aimBar();scheduleView()}
+function aimBar(){const P=$('#placeBar');if(!aiming)return;const A=aiming;
+  P.innerHTML=`<span>🎯 <b>${esc(A.title)}</b> (${SHAPE_TXT(A.d)}) : ${A.d.sh==='aura'?'zone centrée sur toi.':A.locked?'clique ailleurs pour déplacer la zone.':'clique sur la carte pour viser.'}
+    <br>${A.bad?'<b style="color:#c0392b">Trop loin !</b>':A.pt||A.d.sh==='aura'?`Touchés : <b>${A.hits.length?A.hits.map(h=>esc(h.self?h.n+' (toi)':h.n)).join(', '):'personne'}</b>`:'<span class="mut">Touchés : —</span>'}</span>
+    <span class="row" style="gap:6px"><button type="button" class="pri" id="bAimOk"${(A.locked||A.d.sh==='aura')&&!A.bad?'':' disabled'}>Valider</button><button type="button" id="bAimNo">Annuler</button></span>`;
+  $('#bAimOk').onclick=()=>aimEnd(A.hits);const h=P.offsetHeight;if(h>(A.mh||0)){A.mh=h;P.style.minHeight=h+'px'}$('#bAimNo').onclick=()=>aimEnd(null)}
+function aimEnd(v){const A=aiming;if(!A)return;aiming=null;$('#placeBar').classList.add('hide');$('#placeBar').style.minHeight='';$('#board').classList.remove('aiming');scheduleView();A.res(v)}
+function pickArea(d,title){return new Promise(res=>{if(placing)cancelPlace();if(aiming)aimEnd(null);
+  aiming={d,title,res,pt:null,cells:new Set(),hits:[],hitIds:new Set(),locked:false,bad:false};
+  $('#placeBar').classList.remove('hide');$('#board').classList.add('aiming');
+  if(d.sh==='aura'){const mt=myTok();aimUpdate({x:num(mt.x),y:num(mt.y)})}else aimBar();
+  $('#mapView').scrollIntoView({block:'nearest',behavior:'smooth'})})}
 // ----- Portées -----
 const SPELL_RNG={"Contact glacial":1.5,"Décharge occulte":36,"Fouet épineux":9,"Poigne électrique":1.5,"Produire une flamme":18,"Rayon de givre":18,"Trait de feu":36,"Blessure":1.5,"Orbe chromatique":27,"Rayon empoisonné":9,"Rayon traçant":36,"Flèche acide de Melf":27,"Rayon ardent":36,"Toucher du vampire":1.5,"Arme spirituelle":18,"Lame de feu":1.5,"Main de Bigby":36,
  "Projectile magique":36,"Chauffer le métal":18,"Nuée de dagues":19.5,"Soins":1.5,"Mot de guérison":18,"Aura de vitalité":9,"Régénération":1.5,"Prière de guérison":9,"Mot de guérison de groupe":18,"Soins de groupe":18,
@@ -2141,9 +2184,9 @@ async function pickTargets(btn,title,o={}){
   const dOf=t=>mineT&&t?Math.max(Math.abs(num(t.x)-num(mineT.x)),Math.abs(num(t.y)-num(mineT.y)))*SQ:null;
   if(o.heal){for(const[id,c2]of S.chars){const t=[...S.tokens.values()].find(z=>z.ref===id);list.push({n:id===me.charId?(c2.name||me.name):c2.name,self:id===me.charId,ref:id,kind:'pc',ac:num(c2.ac),dist:id===me.charId?null:dOf(t),hp:`${num(c2.hp)}/${num(c2.hpMax)} PV`})}}
   else{if(o.any&&me.charId&&S.chars.get(me.charId)){const c2=S.chars.get(me.charId);list.push({n:c2.name||me.name,self:true,ref:me.charId,kind:'pc',ac:num(c2.ac),dist:null})}
-  for(const[,t]of S.tokens){if(t.ref&&t.ref===me.charId)continue;
+  for(const[tid,t]of S.tokens){if(t.ref&&t.ref===me.charId)continue;
     const m=t.ref?S.mons.get(t.ref):null,c2=t.ref?S.chars.get(t.ref):null;
-    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:dOf(t),down:!!m&&num(m.hp)<=0})}
+    list.push({n:t.label,ref:t.ref||'',kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:dOf(t),down:!!m&&num(m.hp)<=0,tid})}
   const onMap=new Set([...S.tokens.values()].map(t=>t.ref).filter(Boolean));
   for(const[id,m]of S.mons)if(!onMap.has(id))list.push({n:m.name,ref:id,kind:'mon',ac:num(m.ac),dist:null,down:num(m.hp)<=0,off:true});
   for(const[id,c2]of S.chars)if(id!==me.charId&&!onMap.has(id))list.push({n:c2.name,ref:id,kind:'pc',ac:num(c2.ac),dist:null,off:true})}
@@ -2154,7 +2197,12 @@ async function pickTargets(btn,title,o={}){
   const rl=o.range?(o.range.spell!==undefined?(o.range.spell==null?'portée illimitée':o.range.spell<=1.5?'portée : contact (1,5 m)':`portée : ${fm(o.range.spell)} m${o.range.area?' (zone comprise)':''}`):rangeLabel(o.range)):'';
   const noPos=o.range&&!myTok()&&me.role!=='mj'?'<br><span class="mut">Place ton pion sur la carte pour que la portée soit vérifiée.</span>':'';
   const dis=x=>x.out?' disabled aria-disabled="true" style="opacity:.45"':'';
-  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : ${o.any?'sur qui ? (une ou plusieurs cibles)':o.multi?'choisis les cibles (plusieurs possibles)':o.heal?'qui soigner ?':'sur qui ?'}${rl?`<br><small class="mut">📏 ${rl}</small>`:''}${noPos}</p>
+  setTimeout(()=>{if(tokPick)$('#board')?.classList.add('picking')},0);
+  tokPick=tid=>{const P=$('#spop'),t=S.tokens.get(tid);if(!P||!t)return;
+    const i=list.findIndex(x=>(t.ref&&x.ref===t.ref)||x.tid===tid);if(i<0)return toast(t.ref&&t.ref===me.charId?'C’est ton propre pion.':'Ce pion n’est pas une cible possible.');
+    const bt=P.querySelector(`[data-t="${i}"],[data-v="${i}"]`);if(!bt)return;if(bt.disabled)return toast(`${list[i].n} : ${list[i].rnote||'pas une cible possible'}.`);bt.click()};
+  setTimeout(()=>{if(tokPick)$('#board')?.classList.add('picking')},30);
+  const v=await popMenu(btn,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(title)}</b> : ${o.any?'sur qui ? (une ou plusieurs cibles)':o.multi?'choisis les cibles (plusieurs possibles)':o.heal?'qui soigner ?':'sur qui ?'}${rl?`<br><small class="mut">📏 ${rl}</small>`:''}${noPos}${S.tokens.size?'<br><small class="mut">👆 Tu peux aussi cliquer sur un pion de la carte.</small>':''}</p>
     <div class="lst">${list.map((x,i)=>o.multi?`<button type="button" data-t="${i}" aria-pressed="false"${dis(x)}>${item(x,i)}</button>`:`<button type="button" data-v="${i}"${dis(x)}>${item(x,i)}</button>`).join('')}
     <button type="button" data-v="none">Sans cible<small>${o.any?'lancer le sort sans viser personne':'lancer les dés seulement'}</small></button></div>
     <div class="row" style="justify-content:flex-end;gap:6px">${o.multi?'<button type="button" class="pri" data-v="ok" disabled>Valider</button>':''}<button type="button" data-v="x">Annuler</button></div>`);
@@ -2208,7 +2256,7 @@ async function useRaceAct(b,c,id){const A=raceActs(c).find(a=>a.id===id);if(!A)r
   const use=()=>{U[id]=num(U[id])+1;queue({raceUse:U});flush();setTimeout(()=>renderRaceActs(local()),60)},wait=ms=>new Promise(z=>setTimeout(z,ms)),l=num(c.level,1),pb=prof(l);
   if(id==='breath'){const sh=await popMenu(b,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>Souffle draconique</b> : quelle forme ?</p><div class="lst"><button type="button" data-v="cone">Cône de 4,5 m<small>toutes les créatures devant toi</small></button><button type="button" data-v="line">Ligne de 9 m<small>1,5 m de large</small></button></div><div class="row" style="justify-content:flex-end"><button type="button" data-v="x">Annuler</button></div>`);
     if(sh==null||sh==='x')return;const R=sh==='cone'?4.5:9;
-    const tgs=await pickTargets(b,`Souffle (${sh==='cone'?'cône 4,5 m':'ligne 9 m'})`,{multi:true,range:{spell:R,atk:false}});if(tgs===null)return;
+    const tgs=myTok()?await pickArea(sh==='cone'?{sh:'cone',r:4.5}:{sh:'line',r:9,w:1.5},'Souffle draconique'):await pickTargets(b,`Souffle (${sh==='cone'?'cône 4,5 m':'ligne 9 m'})`,{multi:true,range:{spell:R,atk:false}});if(tgs===null)return;
     const ty=(String(c.subrace||'').match(/\((.*)\)/)||[])[1]||'feu',n=l>=17?4:l>=11?3:l>=5?2:1,dc=8+mod(c.con)+pb;use();
     sysLog(`🐉 ${c.name} crache son souffle draconique (${ty}, ${sh==='cone'?'cône de 4,5 m':'ligne de 9 m'}).`);await wait(300);
     const dm=await roll(`${c.name} · souffle draconique (${ty})${tgs&&tgs.length?' → '+tgs.map(t=>t.n).join(', '):''} (sauvegarde DEX DD ${dc})`,`${n}d10`);if(!dm||!tgs||!tgs.length)return;await wait(1200);
