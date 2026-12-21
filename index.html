@@ -225,6 +225,8 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
 .atk .r2 input{width:76px;padding:4px 6px;color:var(--ink)}
 .atk .r2 input[data-k=d]{width:110px}
 .atk .r3 button{flex:1;min-height:40px}
+.atk .r4{display:flex;gap:6px;flex-wrap:wrap}.atk .r4 button{flex:1;min-height:36px;min-width:130px;font-size:13px}
+#combatBar .eco{display:flex;gap:6px;flex-wrap:wrap}#combatBar .eco b{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:color-mix(in srgb,#2e8b57 25%,var(--panel))}#combatBar .eco b.u{background:color-mix(in srgb,#888 25%,var(--panel));text-decoration:line-through;opacity:.75}
 .hpbar{height:8px;border-radius:6px;background:var(--line);overflow:hidden}
 .hpbar i{display:block;height:100%;background:#2f9e57}
 .hpbar i.low{background:#d9822b}.hpbar i.crit{background:#c8283e}
@@ -1032,7 +1034,7 @@ const LISTS={
   attacks:{blank:{n:'Nouvelle attaque',b:'+0',d:'1d6'},empty:'Aucune attaque.',row:(a,i)=>`<div class="atk">
     <div class="r1"><input data-l="attacks" data-k="n" data-i="${i}" value="${esc(a.n)}" aria-label="Nom de l’attaque"><button type="button" data-del="attacks" data-i="${i}" title="Supprimer l’attaque" aria-label="Supprimer l’attaque">×</button></div>
     <div class="r2"><label>Toucher<input data-l="attacks" data-k="b" data-i="${i}" value="${esc(a.b)}" placeholder="+5"></label><label>Dégâts<input data-l="attacks" data-k="d" data-i="${i}" value="${esc(a.d)}" placeholder="1d8+3"></label></div>
-    <div class="r3"><button type="button" data-hit="${i}" class="pri">⚔ Attaque</button><button type="button" data-dmg="${i}">Jet de dégâts</button></div></div>`},
+    <div class="r3"><button type="button" data-hit="${i}" class="pri">⚔ Attaque</button><button type="button" data-dmg="${i}">Jet de dégâts</button></div>${atkExtra(a,i)}</div>`},
   inv:{blank:{n:'Nouvel objet',q:1,w:0},empty:'Ton sac est vide.',row:(o,i)=>`<div class="inv">
     <input data-l="inv" data-k="n" data-i="${i}" value="${esc(o.n)}" aria-label="Objet">
     <input data-l="inv" data-k="q" data-i="${i}" type="number" min="0" value="${num(o.q,1)}" aria-label="Quantité" title="Quantité">
@@ -1184,39 +1186,29 @@ function buildSheet(){
     else if(ds.add){const arr=structuredClone(c[ds.add]||[]);arr.push({...LISTS[ds.add].blank});queue({[ds.add]:arr});flush();renderList(ds.add,arr);refreshDerived();if(ds.add==='attacks')renderList('spells',local().spells||[])}
     else if(ds.del){const arr=structuredClone(c[ds.del]||[]);arr.splice(+ds.i,1);queue({[ds.del]:arr});
       if(ds.del==='attacks'){const di=+ds.i,sp=structuredClone(c.spells||[]);let chg=false;for(const x of sp)if(x.w!==''&&x.w!=null){const w=num(x.w);if(w===di){x.w='';chg=true}else if(w>di){x.w=String(w-1);chg=true}}if(chg)queue({spells:sp})}flush();renderList(ds.del,arr);refreshDerived();if(ds.del==='attacks')renderList('spells',local().spells||[])}
-    else if(ds.hit!=null){if(notMyTurn())return;const i=+ds.hit,a=c.attacks?.[i];if(!a)return;const short=a.n.replace(/ \(.*/,'');
-      const R=weaponRange(a);
-      pickTarget(b,short,{range:R}).then(async tg=>{if(tg===null)return;
-        const bo=num(String(a.b).replace(/\s/g,'')),why=tg&&tg.dis?(tg.rnote.includes('longue')?' · longue portée':' · ennemi au contact'):'';
-        const r=await roll(`${c.name} · attaque : ${short}${tg?(tg.thrown?' (lancer)':'')+' → '+tg.n:''}${why}`,'1d20'+(bo?sign(bo):''),advMix(tg&&tg.dis));if(!r)return;
-        const hit=tg&&tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;
-        lastAtk={i,tg,hit,crit:r.nat===20,ts:Date.now()};
-        await new Promise(z=>setTimeout(z,1200));
-        if(tg&&(hit!==null||r.nat===20||r.nat===1))sysLog(`${short} de ${c.name} sur ${tg.n} : ${r.nat===20?'COUP CRITIQUE ! 💥':r.nat===1?'échec critique, raté.':hit?'touché !':'raté.'}`);
-        if(tg&&(hit||r.nat===20))lastHit={tg,crit:r.nat===20,ts:Date.now(),i};
-        if(tg&&(hit||r.nat===20)&&hit!==null&&String(a.d||'').trim()){lastAtk=null;await new Promise(z=>setTimeout(z,500));
-          const dm=await roll(`${c.name} · dégâts : ${short} → ${tg.n}${r.nat===20?' (critique)':''}`,r.nat===20?critF(a.d):a.d);
-          if(dm){await new Promise(z=>setTimeout(z,1200));await applyDmg(tg,dm.total);await masteryHit(c,a,tg)}return}
-        if(tg&&hit===false&&mastOf(a)==='Écorchure'){const am=Math.max(0,num(String(a.b).replace(/\s/g,''))-prof(num(c.level,1)));if(am){await new Promise(z=>setTimeout(z,400));applyDmg(tg,am,' (botte Écorchure)')}}
-        if(hit||r.nat===20)toast(`Touché ! Clique sur « Jet de dégâts »${r.nat===20?' (critique : dés doublés)':''}.`);else if(hit===false)toast('Raté…')})}
+    else if(ds.hit!=null)attackFlow(b,c,+ds.hit,'plain');
+    else if(ds.botte!=null)attackFlow(b,c,+ds.botte,'botte');
+    else if(ds.charge!=null)attackFlow(b,c,+ds.charge,'charge');
     else if(ds.dmg!=null){if(notMyTurn())return;const i=+ds.dmg,a=c.attacks?.[i];if(!a)return;const short=a.n.replace(/ \(.*/,'');
       const la=lastAtk&&lastAtk.i===i&&Date.now()-lastAtk.ts<180000?lastAtk:null;lastAtk=null;
       const tg=la&&(la.hit||la.crit)?la.tg:null,f=la?.crit?critF(a.d):a.d;
       roll(`${c.name} · dégâts : ${short}${tg?' → '+tg.n:''}${la?.crit?' (critique)':''}`,f).then(r=>{if(r&&tg)setTimeout(()=>applyDmg(tg,r.total),1200)})}
     else if(ds.pip){const sl=structuredClone(c.slots||{}),l=ds.pip,m=num(sl[l]?.m);let u=num(sl[l]?.u);u=ds.on==='1'?Math.min(m,u+1):Math.max(0,u-1);sl[l]={m,u};queue({slots:sl});renderSlots({slots:sl})}
-    else if(ds.cast!=null){if(notMyTurn())return;const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l);
+    else if(ds.cast!=null){if(notMyTurn())return;const x=c.spells?.[+ds.cast];if(!x)return;if(!String(x.n||'').trim())return toast('Choisis d’abord un sort dans la liste.');const l=num(x.l),ak=spellAct(x);
       const wOn=x.w!==''&&x.w!=null&&(c.attacks||[])[num(x.w)],K=wOn?null:spellKind(x);
       if(wOn&&String(x.d||'').trim()&&num(x.l)>0)return smiteFlow(b,c,x);
+      if(spend(ak,c,{},true)===null)return;
       const doRoll=(lvl,tn='')=>{if(NOROLL.has(x.n)&&!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}${tn?' → '+tn:''}`,F.f)};
       const effect=(lvl,tgs)=>{if(K&&String(x.d||'').trim()&&tgs&&tgs.length)spellEffect(c,x,lvl,tgs);else{const tn=tgs&&tgs.length?tgs.map(t=>t.self?'lui-même':t.n).join(', '):'';if(tn)setTimeout(()=>sysLog(`${c.name} cible ${tn} avec ${x.n}.`),300);setTimeout(()=>doRoll(lvl,tn),tn?700:0)}};
       const tgFor=()=>wOn?Promise.resolve(false):AREA_DEF[x.n]&&myTok()?pickArea(AREA_DEF[x.n],x.n):K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):pickTargets(b,x.n,{multi:true,any:true,range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:false,area:AREA_SP.has(x.n)}:null});
       (async()=>{
-        if(!l){const tgs=await tgFor();if(tgs===null)return;sysLog(`${c.name} lance ${x.n} (tour de magie).`);setTimeout(()=>effect(0,tgs),300);return}
+        if(!l){const tgs=await tgFor();if(tgs===null)return;const el=spend(ak,c);if(el===null)return;sysLog(`${c.name} lance ${x.n} (tour de magie${el?', '+el:''}).`);setTimeout(()=>effect(0,tgs),300);return}
         const use=await askLevel(b,c,x,true);if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
         const tgs=await tgFor();if(tgs===null)return;
         const cc=local(),sl=structuredClone(cc.slots||{});if(num(sl[use]?.m)-num(sl[use]?.u)<=0)return toast('Plus d’emplacement de ce niveau.');
+        const el=spend(ak,c);if(el===null)return;
         sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
-        sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}).`);setTimeout(()=>effect(use,tgs),300)})()}
+        sysLog(`${cc.name} lance ${x.n} (emplacement de niveau ${use}${el?', '+el:''}).`);setTimeout(()=>effect(use,tgs),300)})()}
     else if(ds.sdice!=null){if(notMyTurn())return;const x=c.spells?.[+ds.sdice];if(!x)return;const l=num(x.l);
       const go=async lvl=>{if(lvl==null)return;const F=spellFormula(c,x,Math.max(l,lvl));if(!F.f)return toast('Indique d’abord les dés du sort, par exemple 3d6.');
         const tgs=F.weapon?false:await pickTargets(b,x.n,{multi:true,any:true});if(tgs===null)return;const tn=tgs&&tgs.length?tgs.map(t=>t.self?'lui-même':t.n).join(', '):'';
@@ -1742,7 +1734,7 @@ let prevCur=null;
 const ini0=()=>{const i=S.game?.init;return i&&Array.isArray(i.list)?i:INIT0};
 const sortInit=l=>l.sort((a,b)=>num(b.v)-num(a.v)||num(b.b)-num(a.b));
 const rid=()=>Math.random().toString(36).slice(2,10);
-const setInit=o=>W(db.doc(`games/${me.code}`).update({init:{list:o.list||[],cur:o.cur||'',round:num(o.round),combat:!!o.combat,tpt:!!o.tpt,used:num(o.used),dash:!!o.dash}})).catch(()=>{});
+const setInit=o=>W(db.doc(`games/${me.code}`).update({init:{list:o.list||[],cur:o.cur||'',round:num(o.round),combat:!!o.combat,tpt:!!o.tpt,used:num(o.used),dash:!!o.dash,act:num(o.act),bon:num(o.bon),rea:num(o.rea),atk:num(o.atk),nick:num(o.nick)}})).catch(()=>{});
 const sysLog=t=>W(db.collection(`games/${me.code}/log`).add({ts:Date.now(),who:me.name,kind:'sys',label:'',total:0,detail:t})).catch(()=>{});
 function renderInit(){
   const P=$('#initPane');if(!me||P.classList.contains('hide'))return;
@@ -1776,7 +1768,7 @@ function turn(dir){
   const I=ini0();if(!I.list.length)return;
   let i=I.list.findIndex(e=>e.id===I.cur),r=Math.max(1,num(I.round));
   if(i<0){i=0;r=1}else if(dir>0){i++;if(i>=I.list.length){i=0;r++}}else{i--;if(i<0){i=I.list.length-1;r=Math.max(1,r-1)}}
-  setInit({...I,cur:I.list[i].id,round:r,used:0,dash:false});sysLog(`Round ${r} : au tour de ${I.list[i].n}.`);
+  setInit({...I,cur:I.list[i].id,round:r,used:0,dash:false,act:0,bon:0,rea:0,atk:0,nick:0});sysLog(`Round ${r} : au tour de ${I.list[i].n}.`);
 }
 $('#initPane').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const ds=b.dataset,I=ini0();
@@ -1788,7 +1780,7 @@ $('#initPane').addEventListener('click',e=>{
     const list=[...[...S.chars].map(([id,c])=>({id:rid(),n:c.name,b:initMod(c),ref:id,kind:'pc'})),...[...S.mons].map(([id,m])=>({id:rid(),n:m.name,b:num(m.init),ref:id,kind:'mon'}))];
     if(!list.length)return toast('Personne à classer pour l’instant.');
     list.forEach(x=>x.v=d(20)+x.b);sortInit(list);
-    setInit({list,cur:list[0].id,round:1,combat:true,tpt:true,used:0,dash:false});
+    setInit({list,cur:list[0].id,round:1,combat:true,tpt:true,used:0,dash:false,act:0,bon:0,rea:0,atk:0,nick:0});
     sysLog('⚔ Le combat commence ! Ordre d’initiative : '+list.map((x,i)=>`${i+1}. ${x.n} (${x.v})`).join(' · ')+`. Round 1 : au tour de ${list[0].n}.`);
   }
   else if(ds.irm){const i=I.list.findIndex(x=>x.id===ds.irm);if(i<0)return;const list=I.list.filter(x=>x.id!==ds.irm);
@@ -2113,6 +2105,83 @@ const SQ=1.5,fm=v=>String(Math.round(v*10)/10).replace('.',',');
 const curEntry=()=>{const I=ini0();return I.list.find(x=>x.id===I.cur)||null};
 const inCombat=()=>{const I=ini0();return!!(I.combat&&I.list.length&&I.cur)};
 function myTurn(){const I=ini0();if(!me||me.role==='mj'||!inCombat()||!I.tpt)return true;const e=curEntry();return!!e&&e.ref===me.charId}
+function econOn(){return!!me&&me.role!=='mj'&&inCombat()&&curEntry()?.ref===me.charId}
+function nAtk(c){const k=classKey(c?.cls),l=num(c?.level,1);if(k==='guerrier')return l>=20?4:l>=11?3:l>=5?2:1;if(['barbare','paladin','rodeur','moine'].includes(k)&&l>=5)return 2;return 1}
+function spellAct(x){const t=String(x.t||'')+' '+String(findSpell(x.n)?.t||'');return/réaction/i.test(t)?'rea':/action bonus/i.test(t)?'bon':'act'}
+function spend(kind,c,o={},dry=false){if(!econOn())return '';const I=ini0(),n=nAtk(c),A=num(I.atk);let p=null,lab='';
+  if(kind==='atk'){if(A>0&&A<n){p={atk:A+1};lab=`attaque ${A+1}/${n}`}
+    else if(!num(I.act)){p={act:1,atk:1};lab=n>1?`action Attaquer, attaque 1/${n}`:'action'}
+    else if(o.light&&!num(I.bon)){p={bon:1};lab='action bonus : attaque avec l’arme légère'}
+    else{toast(A>=n&&A<99&&n>1?`Tu as déjà fait tes ${n} attaques ce tour-ci.`:'Tu as déjà utilisé ton action ce tour-ci.');return null}}
+  else if(kind==='act'){if(num(I.act)){toast('Tu as déjà utilisé ton action ce tour-ci.');return null}p={act:1,atk:99};lab='action'}
+  else if(kind==='bon'){if(num(I.bon)){toast('Tu as déjà utilisé ton action bonus ce tour-ci.');return null}p={bon:1};lab='action bonus'}
+  else if(kind==='rea'){if(num(I.rea)){toast('Tu as déjà utilisé ta réaction.');return null}p={rea:1};lab='réaction'}
+  if(dry||!p)return lab;Object.assign(I,p);setInit(I);renderCombat();return lab}
+function ecoHtml(I,c){const n=nAtk(c),A=num(I.atk),act=num(I.act),left=act?(A>0&&A<n?n-A:0):n;
+  return`<span class="eco" title="Une action, une action bonus et une réaction par tour">🎯 <b class="${act&&!left?'u':''}">Action${n>1?` · ${left}/${n} attaque${left>1?'s':''}`:''}</b><b class="${num(I.bon)?'u':''}">Action bonus</b><b class="${num(I.rea)?'u':''}">Réaction</b></span>`}
+function atkExtra(a,i){const M=mastOf(a),R=weaponRange(a);let h='';
+  if(M)h+=`<button type="button" data-botte="${i}" title="${esc(MASTERY[M]||'')}">🗡 Botte : ${esc(M)}</button>`;
+  if(!R.ranged)h+=`<button type="button" data-charge="${i}" title="Ton pion fonce jusqu’à la cible, puis tu attaques">🐂 Charge</button>`;
+  return h?`<div class="r4">${h}</div>`:''}
+let vexT=null;
+const tokIdOf=ref=>{for(const[id,t]of S.tokens)if(t.ref===ref)return id;return null};
+function chargePath(st,tt,rc,budget){const M=cells(),bk=(x,y)=>{const t=M.get(x+','+y);return t==='w'||t==='o'};
+  const occ=new Set([...S.tokens.values()].map(t=>num(t.x)+','+num(t.y)));const sx=num(st.x),sy=num(st.y),tx=num(tt.x),ty=num(tt.y);
+  const goal=(x,y)=>Math.max(Math.abs(x-tx),Math.abs(y-ty))<=rc&&(x!==tx||y!==ty);
+  if(goal(sx,sy))return[];
+  const P=new Map([[sx+','+sy,null]]);let fr=[[sx,sy]];
+  for(let d=0;d<budget&&fr.length;d++){const nf=[];
+    for(const[x,y]of fr)for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;
+      if(P.has(k)||bk(nx,ny)||(dx&&dy&&(bk(x+dx,y)||bk(x,y+dy))))continue;P.set(k,x+','+y);
+      if(goal(nx,ny)&&!occ.has(k)){const path=[];let q=k;while(q&&q!==sx+','+sy){const[a,b]=q.split(',').map(Number);path.unshift({x:a,y:b});q=P.get(q)}return path}
+      if(!(nx===tx&&ny===ty))nf.push([nx,ny])}
+    fr=nf}
+  return null}
+async function moveAlong(id,path){const t=S.tokens.get(id);if(!t||!path.length)return;
+  for(const p of path){t.x=p.x;t.y=p.y;scheduleView();await new Promise(z=>setTimeout(z,110))}
+  await W(db.doc(`games/${me.code}/tokens/${id}`).update({x:t.x,y:t.y})).catch(()=>{});
+  if(inCombat()&&curEntry()?.ref===t.ref){const I=ini0();I.used=num(I.used)+path.length;setInit(I)}}
+async function pushTok(tg,fromRef,cellsN){const id=tg.tid||tokIdOf(tg.ref),t=id&&S.tokens.get(id),f=S.tokens.get(tokIdOf(fromRef));if(!t||!f)return 0;
+  const dx=Math.sign(num(t.x)-num(f.x)),dy=Math.sign(num(t.y)-num(f.y));if(!dx&&!dy)return 0;
+  const M=cells(),bk=(x,y)=>{const v=M.get(x+','+y);return v==='w'||v==='o'},occ=(x,y)=>[...S.tokens.entries()].some(([k,o])=>k!==id&&num(o.x)===x&&num(o.y)===y);
+  const path=[];let x=num(t.x),y=num(t.y);for(let i=0;i<cellsN;i++){const nx=x+dx,ny=y+dy;if(bk(nx,ny)||occ(nx,ny)||(dx&&dy&&(bk(x+dx,y)||bk(x,y+dy))))break;x=nx;y=ny;path.push({x,y})}
+  if(!path.length)return 0;for(const p of path){t.x=p.x;t.y=p.y;scheduleView();await new Promise(z=>setTimeout(z,110))}
+  await W(db.doc(`games/${me.code}/tokens/${id}`).update({x:t.x,y:t.y})).catch(()=>{});return path.length}
+async function attackFlow(b,c,i,mode){
+  if(notMyTurn())return;const a=c.attacks?.[i];if(!a)return;const wait=ms=>new Promise(z=>setTimeout(z,ms));
+  const short=a.n.replace(/ \(.*/,''),M=mode==='botte'?mastOf(a):'',R=weaponRange(a),light=/légère/i.test(a.n+' '+(WEAPONS[short]?.[3]||''));
+  const I0=ini0(),nickX=M==='Coup double'&&econOn()&&num(I0.act)&&!num(I0.nick)&&!(num(I0.atk)>0&&num(I0.atk)<nAtk(c));
+  if(!nickX&&spend('atk',c,{light},true)===null)return;
+  let tg,moved=0;
+  if(mode==='charge'){const mid=tokIdOf(me.charId),mt=mid&&S.tokens.get(mid);if(!mt)return toast('Place d’abord ton pion sur la carte pour charger.');
+    const budget=econOn()?Math.max(0,moveBudget()):40;if(econOn()&&budget<1)return toast('Tu n’as plus de déplacement pour charger ce tour-ci.');
+    tg=await pickTarget(b,`🐂 Charge : ${short}`,{});if(!tg)return;
+    const tt=tg.tid&&S.tokens.get(tg.tid);if(!tt)return toast('La cible doit avoir un pion sur la carte pour charger.');
+    const path=chargePath(mt,tt,Math.round(R.reach/SQ),budget);
+    if(!path)return toast(`Impossible d’atteindre ${tg.n} : trop loin (${fm(budget*SQ)} m de déplacement) ou chemin bloqué.`);
+    if(spend('atk',c,{light},true)===null)return;
+    if(path.length){sysLog(`🐂 ${c.name} charge ${tg.n} sur ${fm(path.length*SQ)} m !`);await moveAlong(mid,path);moved=path.length}
+    tg={...tg,dist:R.reach,dis:false,rnote:'',out:false}}
+  else{tg=await pickTarget(b,M?`${short} (botte ${M})`:short,{range:R});if(tg===null)return}
+  let lab='';if(nickX){const I=ini0();I.nick=1;setInit(I);lab='Coup double, sans action bonus'}else{lab=spend('atk',c,{light});if(lab===null)return}
+  let adv=advMix(tg&&tg.dis),vx='';if(tg&&vexT&&vexT.ref===tg.ref&&vexT.ref&&Date.now()-vexT.ts<600000){vexT=null;vx=' · Ouverture : avantage';adv=adv==='dis'?'':'adv'}
+  const bo=num(String(a.b).replace(/\s/g,'')),why=tg&&tg.dis?(tg.rnote.includes('longue')?' · longue portée':' · ennemi au contact'):'';
+  const r=await roll(`${c.name} · ${mode==='charge'?'charge':'attaque'} : ${short}${M?' (botte '+M+')':''}${tg?(tg.thrown?' (lancer)':'')+' → '+tg.n:''}${why}${vx}${lab?' ['+lab+']':''}`,'1d20'+(bo?sign(bo):''),adv);if(!r)return;
+  const hit=tg&&tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;
+  lastAtk={i,tg,hit,crit:r.nat===20,ts:Date.now()};
+  await wait(1200);
+  if(tg&&(hit!==null||r.nat===20||r.nat===1))sysLog(`${short} de ${c.name} sur ${tg.n} : ${r.nat===20?'COUP CRITIQUE ! 💥':r.nat===1?'échec critique, raté.':hit?'touché !':'raté.'}`);
+  if(tg&&(hit||r.nat===20))lastHit={tg,crit:r.nat===20,ts:Date.now(),i};
+  if(tg&&(hit||r.nat===20)&&hit!==null&&String(a.d||'').trim()){lastAtk=null;await wait(500);
+    let f=r.nat===20?critF(a.d):a.d,extra='';
+    if(mode==='charge'&&moved>=2&&hasFeat(c,'Charge')){const v=await popMenu(b,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>Don Charge</b> : tu as couru ${fm(moved*SQ)} m avant de frapper.</p><div class="lst"><button type="button" data-v="d8">+1d8 dégâts</button><button type="button" data-v="push">Repousser ${esc(tg.n)} de 3 m</button></div>`);
+      if(v==='d8'){f+=r.nat===20?'+2d8':'+1d8';extra=' + charge 1d8'}else if(v==='push')extra='push'}
+    const dm=await roll(`${c.name} · dégâts : ${short}${extra&&extra!=='push'?extra:''} → ${tg.n}${r.nat===20?' (critique)':''}`,f);
+    if(dm){await wait(1200);await applyDmg(tg,dm.total);
+      if(extra==='push'){const n=await pushTok(tg,me.charId,2);sysLog(n?`🐂 ${tg.n} est repoussé de ${fm(n*SQ)} m par la charge.`:`${tg.n} ne peut pas être repoussé (mur ou pion derrière).`)}
+      if(M)await masteryHit(c,a,tg)}return}
+  if(tg&&hit===false&&M==='Écorchure'){const am=Math.max(0,bo-prof(num(c.level,1)));if(am){await wait(400);applyDmg(tg,am,' (botte Écorchure)')}}
+  if(hit||r.nat===20)toast(`Touché ! Clique sur « Jet de dégâts »${r.nat===20?' (critique : dés doublés)':''}.`);else if(hit===false)toast('Raté…')}
 function notMyTurn(){if(myTurn())return false;toast(`Ce n’est pas ton tour : au tour de ${curEntry()?.n||'quelqu’un d’autre'}.`);return true}
 function speedOf(ref){const c=S.chars.get(ref);if(c)return Number(c.speed)||9;const m=S.mons.get(ref);if(m)return Number(m.speed)||9;return 9}
 function curTok(){const e=curEntry();if(!e||!e.ref)return null;for(const[id,t]of S.tokens)if(t.ref===e.ref)return{id,t};return null}
@@ -2141,11 +2210,13 @@ function renderCombat(){
   bar.classList.remove('hide');bar.classList.toggle('me',my);
   bar.innerHTML=`<span>⚔ <b>Round ${num(I.round)}</b> · au tour de <b>${esc(e.n)}</b>${my?' (c’est toi !)':''}${I.tpt?' <span class="mut">· tour par tour</span>':''}</span>
     ${e.ref?`<span>🏃 Déplacement : <b>${fm(left*SQ)} m</b> restants sur ${fm(sp)} m${I.dash?' (Foncer)':''}</span>`:''}
+    ${e.ref&&S.chars.get(e.ref)?ecoHtml(I,S.chars.get(e.ref)):''}
     ${can?`<span class="row" style="gap:6px">${e.ref&&!I.dash?'<button type="button" data-cb="dash" title="Action Foncer : double ton déplacement pour ce tour">Foncer</button>':''}<button type="button" class="pri" data-cb="end">Fin du tour ▶</button></span>`:''}`;
 }
 $('#combatBar').addEventListener('click',e=>{const b=e.target.closest('button[data-cb]');if(!b)return;const I=ini0(),ce=curEntry();if(!ce)return;
   const can=me.role==='mj'||ce.ref===me.charId;if(!can)return;
-  if(b.dataset.cb==='dash'){setInit({...I,dash:true});sysLog(`${ce.n} utilise l’action Foncer : déplacement doublé.`)}
+  if(b.dataset.cb==='dash'){let lab='';if(econOn()){const c=S.chars.get(me.charId)||{},rog=classKey(c.cls)==='roublard'&&num(c.level,1)>=2&&num(I.act);lab=spend(rog?'bon':'act',c);if(lab===null)return}
+    const I2=ini0();setInit({...I2,dash:true});sysLog(`${ce.n} utilise l’action Foncer : déplacement doublé${lab==='action bonus'?' (Ruse, action bonus)':''}.`)}
   else if(b.dataset.cb==='end')turn(1)});
 let tokPick=null;
 function popMenu(btn,html){return new Promise(res=>{
@@ -2298,9 +2369,9 @@ function raceActs(c){const l=num(c.level,1),pb=prof(l),out=[];
   return out}
 function renderRaceActs(c){const box=$('#raceActs');if(!box)return;const A=raceActs(c),U=c.raceUse||{};
   box.innerHTML=A.length?`<b style="font-size:13px;width:100%">Actions d’espèce (${esc(c.race)})</b>`+A.map(a=>{const left=a.max-num(U[a.id]);return`<button type="button" class="${left>0?'pri':''}" data-ract="${a.id}" title="${esc(a.txt)}">${a.lab} <small>(${left}/${a.max})</small></button><span class="mut" style="font-size:12px">${esc(a.txt)}</span>`}).join(''):'';}
-async function useRaceAct(b,c,id){const A=raceActs(c).find(a=>a.id===id);if(!A)return;const U={...(c.raceUse||{})};
+async function useRaceAct(b,c,id){const A=raceActs(c).find(a=>a.id===id);if(!A)return;const U={...(c.raceUse||{})};if(notMyTurn())return;const ak={breath:'atk',heal:'act'}[id];if(ak&&num(U[id])<A.max&&spend(ak,c,{},true)===null)return;
   if(num(U[id])>=A.max)return toast('Plus d’utilisation : un repos long les recharge.');
-  const use=()=>{U[id]=num(U[id])+1;queue({raceUse:U});flush();setTimeout(()=>renderRaceActs(local()),60)},wait=ms=>new Promise(z=>setTimeout(z,ms)),l=num(c.level,1),pb=prof(l);
+  const use=()=>{if(ak)spend(ak,c);U[id]=num(U[id])+1;queue({raceUse:U});flush();setTimeout(()=>renderRaceActs(local()),60)},wait=ms=>new Promise(z=>setTimeout(z,ms)),l=num(c.level,1),pb=prof(l);
   if(id==='breath'){const sh=await popMenu(b,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>Souffle draconique</b> : quelle forme ?</p><div class="lst"><button type="button" data-v="cone">Cône de 4,5 m<small>toutes les créatures devant toi</small></button><button type="button" data-v="line">Ligne de 9 m<small>1,5 m de large</small></button></div><div class="row" style="justify-content:flex-end"><button type="button" data-v="x">Annuler</button></div>`);
     if(sh==null||sh==='x')return;const R=sh==='cone'?4.5:9;
     const tgs=myTok()?await pickArea(sh==='cone'?{sh:'cone',r:4.5}:{sh:'line',r:9,w:1.5},'Souffle draconique'):await pickTargets(b,`Souffle (${sh==='cone'?'cône 4,5 m':'ligne 9 m'})`,{multi:true,range:{spell:R,atk:false}});if(tgs===null)return;
@@ -2320,14 +2391,18 @@ const mastOf=a=>(String(a?.n||'').match(/botte : ([^,)]+)/)||[])[1]||'';
 async function masteryHit(c,a,tg){const M=mastOf(a);if(!M||!tg)return;const W2=ms=>new Promise(z=>setTimeout(z,ms));await W2(400);
   const am=num(String(a.b).replace(/\s/g,''))-prof(num(c.level,1)),dc=8+prof(num(c.level,1))+am;
   const T={'Ouverture':`Botte Ouverture : ${c.name} a l’avantage à sa prochaine attaque contre ${tg.n}.`,'Sape':`Botte Sape : ${tg.n} a un désavantage à sa prochaine attaque.`,
-    'Ralentissement':`Botte Ralentissement : la vitesse de ${tg.n} baisse de 3 m jusqu’au prochain tour de ${c.name}.`,'Poussée':`Botte Poussée : ${c.name} peut repousser ${tg.n} de 3 m.`,
+    'Ralentissement':`Botte Ralentissement : la vitesse de ${tg.n} baisse de 3 m jusqu’au prochain tour de ${c.name}.`,
     'Enchaînement':`Botte Enchaînement : ${c.name} peut faire une attaque gratuite contre une autre créature à 1,5 m de ${tg.n} (une fois par tour, sans modificateur aux dégâts).`}[M];
+  if(M==='Ouverture')vexT={ref:tg.ref,ts:Date.now()};
+  if(M==='Poussée'){const n=await pushTok(tg,me.charId,2);return sysLog(n?`Botte Poussée : ${tg.n} est repoussé de ${fm(n*SQ)} m.`:`Botte Poussée : ${tg.n} ne peut pas reculer (mur ou pion derrière).`)}
+  if(M==='Coup double')return sysLog(`Botte Coup double : ${c.name} peut faire son attaque en plus avec une arme légère sans utiliser son action bonus (re-clique sur « Botte : Coup double »).`);
   if(T)return sysLog(T);
   if(M==='Renversement'){const m=tg.kind==='mon'?S.mons.get(tg.ref):null;
     if(!m)return sysLog(`Botte Renversement : ${tg.n} doit réussir une sauvegarde de CON DD ${dc} ou tomber à terre.`);
     const sv=d(20)+num(m.sv);sysLog(`Botte Renversement : ${tg.n} ${sv>=dc?'résiste':'tombe à terre !'} (sauvegarde ${sv} contre DD ${dc}).`)}}
 async function smiteFlow(b,c,x){
   const l=num(x.l),wi=num(x.w),a=(c.attacks||[])[wi];if(!a)return;const short=a.n.replace(/ \(.*/,''),wait=ms=>new Promise(z=>setTimeout(z,ms));
+  if(notMyTurn())return;if(spend('bon',c,{},true)===null)return;
   const recent=lastHit&&Date.now()-lastHit.ts<120000&&lastHit.tg?lastHit:null;let mode='new';
   if(recent){const v=await popMenu(b,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>${esc(x.n)}</b> : comment l’utiliser ?</p>
     <div class="lst"><button type="button" data-v="last">Sur ta dernière touche : ${esc(recent.tg.n)}<small>ajoute seulement les dés du sort${recent.crit?' (critique : dés doublés)':''}</small></button>
@@ -2338,15 +2413,18 @@ async function smiteFlow(b,c,x){
   let tg=null,crit=false;
   if(mode==='last'){tg=recent.tg;crit=recent.crit}
   else{
+    if(spend('atk',c,{},true)===null)return;
     const R=weaponRange(a);tg=await pickTarget(b,`${short} + ${x.n}`,{range:R});if(tg===null)return;
+    if(spend('atk',c)===null)return;
     if(tg){const bo=num(String(a.b).replace(/\s/g,'')),why=tg.dis?(tg.rnote.includes('longue')?' · longue portée':' · ennemi au contact'):'';
       const r=await roll(`${c.name} · attaque : ${short}${tg.thrown?' (lancer)':''} → ${tg.n} (${x.n})${why}`,'1d20'+(bo?sign(bo):''),advMix(tg.dis));if(!r)return;
       const hit=tg.ac!=null?(r.nat===20||(r.nat!==1&&r.total>=tg.ac)):null;crit=r.nat===20;await wait(1200);
       if(hit===false||r.nat===1){sysLog(`${short} de ${c.name} sur ${tg.n} : ${r.nat===1?'échec critique, raté.':'raté.'} Le ${x.n} n’est pas utilisé.`);toast('Raté… L’emplacement de sort n’est pas dépensé.');return}
       sysLog(`${short} de ${c.name} sur ${tg.n} : ${crit?'COUP CRITIQUE ! 💥':hit?'touché !':'résultat '+r.total+', le MJ dit si ça touche.'}`);await wait(400)}}
   const cc=local(),sl=structuredClone(cc.slots||{});if(num(sl[use]?.m)-num(sl[use]?.u)<=0)return toast('Plus d’emplacement de ce niveau.');
+  if(spend('bon',c)===null)return;
   sl[use]={m:num(sl[use].m),u:num(sl[use].u)+1};queue({slots:sl});flush();renderSlots({slots:sl});
-  sysLog(`${cc.name} utilise ${x.n} (emplacement de niveau ${use})${tg?' sur '+tg.n:''}.`);await wait(300);
+  sysLog(`${cc.name} utilise ${x.n} (emplacement de niveau ${use}${econOn()?', action bonus':''})${tg?' sur '+tg.n:''}.`);await wait(300);
   let f=mode==='last'?spellFormula(c,{...x,w:''},use).f:spellFormula(c,x,use).f;if(!f)return;if(crit)f=critF(f);
   const lab=mode==='last'?x.n:`${short} + ${x.n}`;
   const dm=await roll(`${c.name} · dégâts : ${lab}${use>l?' (niv. '+use+')':''}${tg?' → '+tg.n:''}${crit?' (critique)':''}`,f);
