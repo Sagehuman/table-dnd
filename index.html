@@ -169,6 +169,8 @@ background-image:linear-gradient(var(--gridl) 1px,transparent 1px),linear-gradie
 .board.placing,.board.placing .tok,.board.aiming,.board.aiming .tok{cursor:crosshair}
 .board.picking .tok{cursor:pointer}.board.picking .tok>*{box-shadow:0 0 0 3px var(--gold),0 0 10px var(--gold)}
 .terrain i.aoe{background:rgba(214,40,40,.33);box-shadow:inset 0 0 0 1px rgba(214,40,40,.6)}.terrain i.aoe.bad{background:rgba(110,110,110,.35);box-shadow:none}
+.terrain i.aorg{box-shadow:inset 0 0 0 3px var(--gold);background:color-mix(in srgb,var(--gold) 30%,transparent)}
+#placeBar .chip{padding:2px 10px;border-radius:99px;font-size:13px;min-height:0;margin:2px 0}#placeBar .chip[aria-pressed="true"]{background:#d62828;color:#fff;border-color:#d62828}
 .tok.aoeHit>*{box-shadow:0 0 0 3px #d62828,0 0 14px #d62828}
 .terrain i.ghost{border:2px dashed var(--gold);background:color-mix(in srgb,var(--gold) 25%,transparent);border-radius:50%;box-sizing:border-box}
 .terrain i.ghost.bad{border-color:#c0392b;background:rgba(192,57,43,.25)}#combatBar.me{outline:2px solid var(--gold)}
@@ -1200,7 +1202,7 @@ function buildSheet(){
       if(spend(ak,c,{},true)===null)return;
       const doRoll=(lvl,tn='')=>{if(NOROLL.has(x.n)&&!wOn)return;const F=spellFormula(c,x,lvl);if(F.f)roll(`${c.name} · ${F.weapon?F.weapon+' + ':''}${x.n}${lvl>l?' (niv. '+lvl+')':''}${tn?' → '+tn:''}`,F.f)};
       const effect=(lvl,tgs)=>{if(K&&String(x.d||'').trim()&&tgs&&tgs.length)spellEffect(c,x,lvl,tgs);else{const tn=tgs&&tgs.length?tgs.map(t=>t.self?'lui-même':t.n).join(', '):'';if(tn)setTimeout(()=>sysLog(`${c.name} cible ${tn} avec ${x.n}.`),300);setTimeout(()=>doRoll(lvl,tn),tn?700:0)}};
-      const tgFor=()=>wOn?Promise.resolve(false):AREA_DEF[x.n]&&myTok()?pickArea(AREA_DEF[x.n],x.n):K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):pickTargets(b,x.n,{multi:true,any:true,range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:false,area:AREA_SP.has(x.n)}:null});
+      const tgFor=()=>wOn?Promise.resolve(false):AREA_DEF[x.n]?pickArea(AREA_DEF[x.n],x.n):K&&String(x.d||'').trim()?pickTargets(b,x.n,{multi:K.multi,heal:K.k==='heal',range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:K.k==='a',area:AREA_SP.has(x.n)}:null}):pickTargets(b,x.n,{multi:true,any:true,range:x.n in SPELL_RNG?{spell:SPELL_RNG[x.n],atk:false,area:AREA_SP.has(x.n)}:null});
       (async()=>{
         if(!l){const tgs=await tgFor();if(tgs===null)return;const el=spend(ak,c);if(el===null)return;sysLog(`${c.name} lance ${x.n} (tour de magie${el?', '+el:''}).`);setTimeout(()=>effect(0,tgs),300);return}
         const use=await askLevel(b,c,x,true);if(use==null)return;if(use<0)return toast(`Plus d’emplacement de niveau ${l} ou plus. Un repos long les recharge.`);
@@ -2020,6 +2022,7 @@ function renderView(){
   let h2='';if(reachMap)for(const[k,dd]of reachMap){if(!dd)continue;const i=k.indexOf(','),x=+k.slice(0,i),y=+k.slice(i+1);if(x<x0||x>x1||y<y0||y>y1)continue;h2+=cellHtml(x,y,'r')}
   if(placing&&ghost)h2+=cellHtml(ghost.x,ghost.y,'ghost'+(occupied(ghost.x,ghost.y)||(blocked(ghost.x,ghost.y)&&me.role!=='mj')?' bad':''));
   if(aiming&&aiming.cells)for(const k of aiming.cells){const i=k.indexOf(','),x=+k.slice(0,i),y=+k.slice(i+1);if(x<x0||x>x1||y<y0||y>y1)continue;h2+=cellHtml(x,y,'aoe'+(aiming.bad?' bad':''))}
+  if(aiming&&aiming.org&&!aiming.tok)h2+=cellHtml(aiming.org.x,aiming.org.y,'aorg');
   R.innerHTML=h2;
   const d=Math.max(10,Math.floor(c*.84));
   for(const el of B.querySelectorAll('.tok')){const t=S.tokens.get(el.dataset.id);if(!t)continue;
@@ -2073,7 +2076,7 @@ $('#board').addEventListener('pointerdown',e=>{
 });
 $('#board').addEventListener('pointermove',e=>{
   if(pinch){if(dragging){const d0=dragging;dragging=null;d0.el.classList.remove('drag');scheduleView()}return}
-  if(aiming&&!panning&&!aiming.locked&&aiming.d.sh!=='aura'){const g=cellAt(e);if(!aiming.pt||aiming.pt.x!==g.x||aiming.pt.y!==g.y)aimUpdate(g)}
+  if(aiming&&!panning&&!aiming.locked&&aiming.d.sh!=='aura'&&(aiming.org||!needsOrg(aiming.d))){const g=cellAt(e);if(!aiming.pt||aiming.pt.x!==g.x||aiming.pt.y!==g.y)aimUpdate(g)}
   if(placing&&!panning){const g=cellAt(e);if(!ghost||ghost.x!==g.x||ghost.y!==g.y){ghost=g;scheduleView()}}
   if(panning){if(e.pointerId!==panning.id)return;const c=cs();cam={x:panning.cx-(e.clientX-panning.x)/c,y:panning.cy-(e.clientY-panning.y)/c};scheduleView();return}
   if(painting){paintAt(e);return}
@@ -2082,7 +2085,7 @@ $('#board').addEventListener('pointermove',e=>{
 });
 const drop=e=>{
   if(panning){const pz=panning;panning=null;$('#mapView').classList.remove('pan');
-    if(pz.place&&e&&e.type==='pointerup'&&Math.hypot(e.clientX-pz.x,e.clientY-pz.y)<8){const{x,y}=cellAt(e);if(aiming){if(aiming.d.sh!=='aura'){aiming.locked=true;aimUpdate({x,y})}}else doPlace(x,y)}return}
+    if(pz.place&&e&&e.type==='pointerup'&&Math.hypot(e.clientX-pz.x,e.clientY-pz.y)<8){const{x,y}=cellAt(e);if(aiming)aimClick(x,y);else doPlace(x,y)}return}
   if(painting){painting=false;saveMap();return}
   if(!dragging)return;const{id,el,x,y}=dragging;dragging=null;el.classList.remove('drag');
   if(x!=null&&me.role!=='mj'&&blocked(x,y)){toast('Impossible : il y a un mur ou un obstacle sur cette case.');renderBoard();return}
@@ -2234,16 +2237,27 @@ function popMenu(btn,html){return new Promise(res=>{
   p.querySelector('.lst button')?.focus({preventScroll:true});
 })}
 // ----- Zones d'effet -----
-const AREA_DEF={'Mains brûlantes':{sh:'cone',r:4.5},'Couleurs dansantes':{sh:'cone',r:4.5},'Bras d’Hadar':{sh:'aura',r:3},'Vague tonnante':{sh:'line',r:4.5,w:4.5},'Fracassement':{sh:'sphere',r:3,rng:18},
+const AREA_DEF={'Mains brûlantes':{sh:'cone',r:4.5},'Couleurs dansantes':{sh:'cone',r:4.5},'Bras d’Hadar':{sh:'aura',r:3},'Vague tonnante':{sh:'cube',self:1,r:4.5},'Fracassement':{sh:'sphere',r:3,rng:18},
   'Sommeil':{sh:'sphere',r:1.5,rng:18},'Boule de feu':{sh:'sphere',r:6,rng:45},'Éclair':{sh:'line',r:30,w:1.5},'Esprits gardiens':{sh:'aura',r:4.5},'Faim d’Hadar':{sh:'sphere',r:6,rng:45},
-  'Tempête de grêle':{sh:'sphere',r:6,rng:90},'Tentacules noirs d’Evard':{sh:'sphere',r:3,rng:27},'Colonne de flamme':{sh:'sphere',r:3,rng:18},'Cône de froid':{sh:'cone',r:18},'Fléau d’insectes':{sh:'sphere',r:6,rng:90},
+  'Tempête de grêle':{sh:'sphere',r:6,rng:90},'Tentacules noirs d’Evard':{sh:'cube',r:6,rng:27},'Colonne de flamme':{sh:'sphere',r:3,rng:18},'Cône de froid':{sh:'cone',r:18},'Fléau d’insectes':{sh:'sphere',r:6,rng:90},
   'Nuage mortel':{sh:'sphere',r:6,rng:36},'Cercle de mort':{sh:'sphere',r:18,rng:45},'Rayon de soleil':{sh:'line',r:18,w:1.5},'Boule de feu à retardement':{sh:'sphere',r:6,rng:45},'Embruns prismatiques':{sh:'cone',r:18},
-  'Explosion solaire':{sh:'sphere',r:18,rng:45},'Nuée de météores':{sh:'sphere',r:12,rng:1600},'Appel de la foudre':{sh:'sphere',r:1.5,rng:36}};
-const SHAPE_TXT=d=>d.sh==='sphere'?`sphère de ${fm(d.r)} m de rayon, à ${fm(d.rng)} m maximum`:d.sh==='cone'?`cône de ${fm(d.r)} m`:d.sh==='aura'?`zone de ${fm(d.r)} m autour de toi`:`ligne de ${fm(d.r)} m${d.w>1.5?` (${fm(d.w)} m de large)`:''}`;
+  'Explosion solaire':{sh:'sphere',r:18,rng:45},'Nuée de météores':{sh:'sphere',r:12,rng:1600},'Appel de la foudre':{sh:'sphere',r:1.5,rng:36},
+  'Lueurs féeriques':{sh:'cube',r:6,rng:18},'Nappe de brouillard':{sh:'sphere',r:6,rng:36},'Apaisement des émotions':{sh:'sphere',r:6,rng:18},'Bourrasque':{sh:'line',r:18,w:3},'Silence':{sh:'sphere',r:6,rng:36},
+  'Ténèbres':{sh:'sphere',r:4.5,rng:18},'Toile d’araignée':{sh:'cube',r:6,rng:18},'Zone de vérité':{sh:'sphere',r:4.5,rng:18},'Cercle magique':{sh:'sphere',r:3,rng:3},'Lumière du jour':{sh:'sphere',r:18,rng:18},
+  'Motif hypnotique':{sh:'cube',r:9,rng:36},'Nuage puant':{sh:'sphere',r:6,rng:27},'Peur':{sh:'cone',r:9},'Tempête de neige':{sh:'sphere',r:12,rng:45},'Confusion':{sh:'sphere',r:3,rng:27},'Grêle d’épines':{sh:'sphere',r:1.5,rng:45}};
+const SHAPE_TXT=d=>d.sh==='sphere'?`sphère de ${fm(d.r)} m de rayon${d.rng<1000?`, à ${fm(d.rng)} m maximum`:''}`:d.sh==='cube'?`cube de ${fm(d.r)} m${d.self?' qui part de toi':`, à ${fm(d.rng)} m maximum`}`:d.sh==='cone'?`cône de ${fm(d.r)} m`:d.sh==='aura'?`zone de ${fm(d.r)} m autour de toi`:`ligne de ${fm(d.r)} m${d.w>1.5?` (${fm(d.w)} m de large)`:''}`;
+const needsOrg=d=>d.sh==='cone'||d.sh==='line'||d.sh==='aura'||(d.sh==='cube'&&!!d.self);
 let aiming=null;
 function areaCells(d,org,pt){const out=new Set();if(!pt&&d.sh!=='aura')return{cells:out,bad:false};
-  if(d.sh==='sphere'){const bad=Math.max(Math.abs(pt.x-org.x),Math.abs(pt.y-org.y))*SQ>d.rng,R=d.r/SQ;
-    for(let x=Math.floor(pt.x-R);x<=Math.ceil(pt.x+R);x++)for(let y=Math.floor(pt.y-R);y<=Math.ceil(pt.y+R);y++)if(Math.hypot(x-pt.x,y-pt.y)<=R+.01)out.add(x+','+y);return{cells:out,bad}}
+  const far=!!(org&&pt&&d.rng)&&Math.max(Math.abs(pt.x-org.x),Math.abs(pt.y-org.y))*SQ>d.rng;
+  if(d.sh==='sphere'){const R=d.r/SQ;
+    for(let x=Math.floor(pt.x-R);x<=Math.ceil(pt.x+R);x++)for(let y=Math.floor(pt.y-R);y<=Math.ceil(pt.y+R);y++)if(Math.hypot(x-pt.x,y-pt.y)<=R+.01)out.add(x+','+y);return{cells:out,bad:far}}
+  if(d.sh==='cube'){const n=Math.max(1,Math.round(d.r/SQ));let x0,y0;
+    if(!d.self){const h=Math.floor((n-1)/2);x0=pt.x-h;y0=pt.y-h}
+    else{let ax=pt.x-org.x,ay=pt.y-org.y;if(!ax&&!ay)return{cells:out,bad:true};let sx=Math.sign(ax),sy=Math.sign(ay);
+      if(Math.abs(ax)>2*Math.abs(ay))sy=0;else if(Math.abs(ay)>2*Math.abs(ax))sx=0;const h=Math.floor((n-1)/2);
+      x0=sx>0?org.x+1:sx<0?org.x-n:org.x-h;y0=sy>0?org.y+1:sy<0?org.y-n:org.y-h}
+    for(let x=x0;x<x0+n;x++)for(let y=y0;y<y0+n;y++)out.add(x+','+y);return{cells:out,bad:far}}
   const R=d.r/SQ;
   if(d.sh==='aura'){for(let x=org.x-Math.ceil(R);x<=org.x+Math.ceil(R);x++)for(let y=org.y-Math.ceil(R);y<=org.y+Math.ceil(R);y++)if((x!==org.x||y!==org.y)&&Math.hypot(x-org.x,y-org.y)<=R+.01)out.add(x+','+y);return{cells:out,bad:false}}
   let vx=pt.x-org.x,vy=pt.y-org.y;const L=Math.hypot(vx,vy);if(!L)return{cells:out,bad:true};vx/=L;vy/=L;
@@ -2251,21 +2265,34 @@ function areaCells(d,org,pt){const out=new Set();if(!pt&&d.sh!=='aura')return{ce
     const dx=x-org.x,dy=y-org.y,al=dx*vx+dy*vy,pp=Math.abs(dx*vy-dy*vx);if(al<=0||al>R+.3)continue;
     if(d.sh==='cone'?pp<=al/2+.05:pp<=(d.w||1.5)/SQ/2+.1)out.add(x+','+y)}
   return{cells:out,bad:false}}
-function tgtOfTok(tid,t,mineT){const m=t.ref?S.mons.get(t.ref):null,c2=t.ref?S.chars.get(t.ref):null,self=!!(t.ref&&t.ref===me.charId);
-  return{n:self?(c2?.name||t.label):t.label,self,ref:t.ref||'',tid,kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:mineT?Math.max(Math.abs(num(t.x)-num(mineT.x)),Math.abs(num(t.y)-num(mineT.y)))*SQ:null,down:!!m&&num(m.hp)<=0}}
-function aimUpdate(pt){if(!aiming)return;const mt=myTok();aiming.pt=pt;const r=areaCells(aiming.d,{x:num(mt.x),y:num(mt.y)},pt);aiming.cells=r.cells;aiming.bad=r.bad;
-  aiming.hits=[];aiming.hitIds=new Set();if(!r.bad)for(const[tid,t]of S.tokens)if(r.cells.has(num(t.x)+','+num(t.y))){aiming.hits.push(tgtOfTok(tid,t,mt));aiming.hitIds.add(tid)}
+function tgtOfTok(tid,t,org){const m=t.ref?S.mons.get(t.ref):null,c2=t.ref?S.chars.get(t.ref):null,self=!!(t.ref&&t.ref===me.charId);
+  return{n:self?(c2?.name||t.label):t.label,self,ref:t.ref||'',tid,kind:m?'mon':c2?'pc':'tok',ac:m?num(m.ac):c2?num(c2.ac):null,dist:org?Math.max(Math.abs(num(t.x)-org.x),Math.abs(num(t.y)-org.y))*SQ:null,down:!!m&&num(m.hp)<=0}}
+function aimOffs(){const onMap=new Set([...S.tokens.values()].map(t=>t.ref).filter(Boolean)),o=[];
+  for(const[id,m]of S.mons)if(!onMap.has(id))o.push({n:m.name,ref:id,kind:'mon',ac:num(m.ac),dist:null,down:num(m.hp)<=0,off:true});
+  for(const[id,c2]of S.chars)if(id!==me.charId&&!onMap.has(id))o.push({n:c2.name,ref:id,kind:'pc',ac:num(c2.ac),dist:null,off:true});return o}
+function aimUpdate(pt){if(!aiming)return;const A=aiming;A.pt=pt;const r=areaCells(A.d,A.org,pt);A.cells=r.cells;A.bad=r.bad;
+  A.hits=[];A.hitIds=new Set();if(!r.bad)for(const[tid,t]of S.tokens)if(r.cells.has(num(t.x)+','+num(t.y))){A.hits.push(tgtOfTok(tid,t,A.org));A.hitIds.add(tid)}
   aimBar();scheduleView()}
-function aimBar(){const P=$('#placeBar');if(!aiming)return;const A=aiming;
-  P.innerHTML=`<span>🎯 <b>${esc(A.title)}</b> (${SHAPE_TXT(A.d)}) : ${A.d.sh==='aura'?'zone centrée sur toi.':A.locked?'clique ailleurs pour déplacer la zone.':'clique sur la carte pour viser.'}
-    <br>${A.bad?'<b style="color:#c0392b">Trop loin !</b>':A.pt||A.d.sh==='aura'?`Touchés : <b>${A.hits.length?A.hits.map(h=>esc(h.self?h.n+' (toi)':h.n)).join(', '):'personne'}</b>`:'<span class="mut">Touchés : —</span>'}</span>
-    <span class="row" style="gap:6px"><button type="button" class="pri" id="bAimOk"${(A.locked||A.d.sh==='aura')&&!A.bad?'':' disabled'}>Valider</button><button type="button" id="bAimNo">Annuler</button></span>`;
-  $('#bAimOk').onclick=()=>aimEnd(A.hits);const h=P.offsetHeight;if(h>(A.mh||0)){A.mh=h;P.style.minHeight=h+'px'}$('#bAimNo').onclick=()=>aimEnd(null)}
-function aimEnd(v){const A=aiming;if(!A)return;aiming=null;$('#placeBar').classList.add('hide');$('#placeBar').style.minHeight='';$('#board').classList.remove('aiming');scheduleView();A.res(v)}
+function aimResult(){const A=aiming;const on=(A.locked||A.d.sh==='aura')&&!A.bad?A.hits:[];return[...on,...aimOffs().filter(o=>A.off.has(o.ref))]}
+function aimBar(){const P=$('#placeBar');if(!aiming)return;const A=aiming,offs=aimOffs(),what=/souffle/i.test(A.title)?'le souffle':'le sort';
+  const step=needsOrg(A.d)&&!A.org?`<b>📍 Ton pion n’est pas sur la carte : clique d’abord sur la case d’où part ${what}.</b>`
+    :A.d.sh==='aura'?(A.tok?'zone centrée sur toi.':'zone centrée sur la case choisie.'):A.locked?'clique ailleurs pour déplacer la zone.':needsOrg(A.d)?'clique sur la carte dans la direction où tu vises.':'clique sur la carte pour placer la zone.';
+  const sel=aimResult();
+  P.innerHTML=`<span>🎯 <b>${esc(A.title)}</b> (${SHAPE_TXT(A.d)}) : ${step}
+    <br>${A.bad?'<b style="color:#c0392b">Trop loin !</b>':A.pt||(A.d.sh==='aura'&&A.org)?`Touchés sur la carte : <b>${A.hits.length?A.hits.map(h=>esc(h.self?h.n+' (toi)':h.n)).join(', '):'personne'}</b>`:'<span class="mut">Touchés : —</span>'}
+    ${offs.length?`<br><span class="mut" style="font-size:12px">Pas sur la carte (clique pour les inclure dans la zone) :</span> ${offs.map(o=>`<button type="button" class="chip" data-aoff="${esc(o.ref)}" aria-pressed="${A.off.has(o.ref)}">${esc(o.n)}</button>`).join(' ')}`:''}</span>
+    <span class="row" style="gap:6px"><button type="button" class="pri" id="bAimOk"${sel.length||((A.locked||(A.d.sh==='aura'&&A.org))&&!A.bad)?'':' disabled'}>Valider${sel.length?` (${sel.length})`:''}</button><button type="button" id="bAimNo">Annuler</button></span>`;
+  $('#bAimOk').onclick=()=>aimEnd(aimResult());$('#bAimNo').onclick=()=>aimEnd(null);
+  P.onclick=e=>{const b=e.target.closest('[data-aoff]');if(!b||!aiming)return;const r=b.dataset.aoff;if(aiming.off.has(r))aiming.off.delete(r);else aiming.off.add(r);aimBar()};
+  const h=P.offsetHeight;if(h>(A.mh||0)){A.mh=h;P.style.minHeight=h+'px'}}
+function aimEnd(v){const A=aiming;if(!A)return;aiming=null;const P=$('#placeBar');P.classList.add('hide');P.style.minHeight='';P.onclick=null;$('#board').classList.remove('aiming');scheduleView();A.res(v)}
+function aimClick(x,y){const A=aiming;if(!A)return;
+  if(needsOrg(A.d)&&!A.org){A.org={x,y};if(A.d.sh==='aura')aimUpdate(A.org);else{aimBar();scheduleView()}return}
+  if(A.d.sh!=='aura'){A.locked=true;aimUpdate({x,y})}}
 function pickArea(d,title){return new Promise(res=>{if(placing)cancelPlace();if(aiming)aimEnd(null);
-  aiming={d,title,res,pt:null,cells:new Set(),hits:[],hitIds:new Set(),locked:false,bad:false};
+  const mt=myTok();aiming={d,title,res,tok:!!mt,org:mt?{x:num(mt.x),y:num(mt.y)}:null,pt:null,cells:new Set(),hits:[],hitIds:new Set(),locked:false,bad:false,off:new Set()};
   $('#placeBar').classList.remove('hide');$('#board').classList.add('aiming');
-  if(d.sh==='aura'){const mt=myTok();aimUpdate({x:num(mt.x),y:num(mt.y)})}else aimBar();
+  if(d.sh==='aura'&&aiming.org)aimUpdate(aiming.org);else aimBar();
   $('#mapView').scrollIntoView({block:'nearest',behavior:'smooth'})})}
 // ----- Portées -----
 const SPELL_RNG={"Contact glacial":1.5,"Décharge occulte":36,"Fouet épineux":9,"Poigne électrique":1.5,"Produire une flamme":18,"Rayon de givre":18,"Trait de feu":36,"Blessure":1.5,"Orbe chromatique":27,"Rayon empoisonné":9,"Rayon traçant":36,"Flèche acide de Melf":27,"Rayon ardent":36,"Toucher du vampire":1.5,"Arme spirituelle":18,"Lame de feu":1.5,"Main de Bigby":36,
@@ -2374,7 +2401,7 @@ async function useRaceAct(b,c,id){const A=raceActs(c).find(a=>a.id===id);if(!A)r
   const use=()=>{if(ak)spend(ak,c);U[id]=num(U[id])+1;queue({raceUse:U});flush();setTimeout(()=>renderRaceActs(local()),60)},wait=ms=>new Promise(z=>setTimeout(z,ms)),l=num(c.level,1),pb=prof(l);
   if(id==='breath'){const sh=await popMenu(b,`<p class="inf" style="font-size:14px;color:var(--ink)"><b>Souffle draconique</b> : quelle forme ?</p><div class="lst"><button type="button" data-v="cone">Cône de 4,5 m<small>toutes les créatures devant toi</small></button><button type="button" data-v="line">Ligne de 9 m<small>1,5 m de large</small></button></div><div class="row" style="justify-content:flex-end"><button type="button" data-v="x">Annuler</button></div>`);
     if(sh==null||sh==='x')return;const R=sh==='cone'?4.5:9;
-    const tgs=myTok()?await pickArea(sh==='cone'?{sh:'cone',r:4.5}:{sh:'line',r:9,w:1.5},'Souffle draconique'):await pickTargets(b,`Souffle (${sh==='cone'?'cône 4,5 m':'ligne 9 m'})`,{multi:true,range:{spell:R,atk:false}});if(tgs===null)return;
+    const tgs=await pickArea(sh==='cone'?{sh:'cone',r:4.5}:{sh:'line',r:9,w:1.5},'Souffle draconique');if(tgs===null)return;
     const ty=(String(c.subrace||'').match(/\((.*)\)/)||[])[1]||'feu',n=l>=17?4:l>=11?3:l>=5?2:1,dc=8+mod(c.con)+pb;use();
     sysLog(`🐉 ${c.name} crache son souffle draconique (${ty}, ${sh==='cone'?'cône de 4,5 m':'ligne de 9 m'}).`);await wait(300);
     const dm=await roll(`${c.name} · souffle draconique (${ty})${tgs&&tgs.length?' → '+tgs.map(t=>t.n).join(', '):''} (sauvegarde DEX DD ${dc})`,`${n}d10`);if(!dm||!tgs||!tgs.length)return;await wait(1200);
