@@ -2055,6 +2055,7 @@ const drop=e=>{
   if(painting){painting=false;saveMap();return}
   if(!dragging)return;const{id,el,x,y}=dragging;dragging=null;el.classList.remove('drag');
   if(x!=null&&me.role!=='mj'&&blocked(x,y)){toast('Impossible : il y a un mur ou un obstacle sur cette case.');renderBoard();return}
+  if(x!=null&&me.role!=='mj'){const t=S.tokens.get(id);if(t&&(x!==num(t.x)||y!==num(t.y))&&!pathOk(num(t.x),num(t.y),x,y)){toast('Impossible : un mur bloque le passage. Contourne-le.');renderBoard();return}}
   if(x!=null&&inCombat()){const ce=curEntry(),t=S.tokens.get(id);
     if(ce&&t&&t.ref&&t.ref===ce.ref&&(x!==num(t.x)||y!==num(t.y))){
       const cheb=Math.max(Math.abs(x-num(t.x)),Math.abs(y-num(t.y))),left=moveBudget();
@@ -2077,6 +2078,13 @@ function notMyTurn(){if(myTurn())return false;toast(`Ce n’est pas ton tour : a
 function speedOf(ref){const c=S.chars.get(ref);if(c)return Number(c.speed)||9;const m=S.mons.get(ref);if(m)return Number(m.speed)||9;return 9}
 function curTok(){const e=curEntry();if(!e||!e.ref)return null;for(const[id,t]of S.tokens)if(t.ref===e.ref)return{id,t};return null}
 function moveBudget(){const e=curEntry();if(!e)return 0;const I=ini0();return Math.floor(speedOf(e.ref)/SQ)*(I.dash?2:1)-num(I.used)}
+function pathOk(sx,sy,tx,ty){const M=cells(),bk=(x,y)=>{const t=M.get(x+','+y);return t==='w'||t==='o'};const cheb=Math.max(Math.abs(tx-sx),Math.abs(ty-sy));if(cheb<=1&&!(tx!==sx&&ty!==sy&&(bk(tx,sy)||bk(sx,ty))))return true;
+  const lim=Math.min(cheb+25,120),G=tx+','+ty,V=new Set([sx+','+sy]),q=[sx,sy];
+  for(let i=0;i<q.length;i+=2){const x=q[i],y=q[i+1];
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;
+      if(Math.abs(nx-sx)>lim||Math.abs(ny-sy)>lim||bk(nx,ny))continue;if(dx&&dy&&(bk(x+dx,y)||bk(x,y+dy)))continue;
+      const k=nx+','+ny;if(k===G)return true;if(!V.has(k)){V.add(k);q.push(nx,ny)}}}
+  return false}
 function reach(sx,sy,max){const D=new Map([[sx+','+sy,0]]),q=[[sx,sy]];
   while(q.length){const[x,y]=q.shift(),dd=D.get(x+','+y);if(dd>=max)continue;
     for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;
